@@ -31,7 +31,7 @@ const VGROUPS = [
 ];
 const VCLS = { 유죄: 'b-you', 무죄: 'b-mu', 인용: 'b-in', 기각: 'b-gi', 파기: 'b-pa', 각하: 'b-gak', 기타: 'b-etc' };
 
-const DATA_VER = '20261218-04';
+const DATA_VER = '20261218-05';
 const EV = {
   criminal: ['진단서·상해 사진', '카카오톡·문자 대화 내역', '목격자 진술·연락처', '수사기관 접수·사건번호'],
   civil: ['차용증·계약서 원본', '계좌이체 내역(거래명세)', '독촉 문자·내용증명', '보증인·증인 연락처'],
@@ -490,20 +490,23 @@ function detect(text) {
 
 function scoreItems(text, cat, kws, pre, neg, extra) {
   const tk = tokens(text).concat(kws).concat(extra || []);
+  const strict = !!(extra && extra.length);   // 상황 키워드가 있으면 그 낱말이 걸린 판례 우선
   const scored = S.all.map(it => {
-    let s = 0;
-    if (cat && it.cat === cat) s += 9;
-    if (pre && it.cat === cat && pre.test(it.name)) s += 13;
-    if (neg && neg.test(it.name)) s -= 22;
-    else if (neg && neg.test(it.key_point || '')) s -= 12;   // 이름은 맞지만 쟁점이 다른 판례
+    let s = 0, nameHits = 0, otherHits = 0;
+    const nm = it.name.toLowerCase(), kp = it.key_point.toLowerCase(), kw = it.kw.toLowerCase();
     for (const t of tk) {
       if (!t || t.length < 2) continue;
-      const nm = it.name.toLowerCase(), kp = it.key_point.toLowerCase(), kw = it.kw.toLowerCase();
       const t2 = t.length > 2 ? t.slice(0, -1) : t;
-      if (nm.includes(t) || nm.includes(t2)) s += 12;
-      if (kp.includes(t) || kp.includes(t2)) s += 4;
-      if (kw.includes(t) || kw.includes(t2)) s += 1;
+      if (nm.includes(t) || nm.includes(t2)) { s += 12; nameHits++; }
+      else if (kp.includes(t) || kp.includes(t2)) { s += 4; otherHits++; }
+      else if (kw.includes(t) || kw.includes(t2)) { s += 1; otherHits += 0.5; }
     }
+    const inCat = !!(cat && it.cat === cat);
+    if (strict && !nameHits && !inCat) return { it, s: 0 };
+    if (inCat) s += 8;
+    if (pre && inCat && pre.test(it.name)) s += 13;
+    if (neg && neg.test(it.name)) s -= 22;
+    else if (neg && neg.test(it.key_point || '')) s -= 12;   // 이름은 맞지만 쟁점이 다른 판례
     return { it, s };
   }).filter(x => x.s > 0);
   scored.sort((a, b) => b.s - a.s || (a.it.date < b.it.date ? 1 : -1));
@@ -663,7 +666,12 @@ const uniqList = (arr, cap) => {
   const o = [];
   for (const x of arr) {
     const k = String(x).replace(/\s/g, '');
-    if (!k || o.some(y => String(y).replace(/\s/g, '') === k)) continue;
+    if (!k) continue;
+    const head = k.slice(0, 14);
+    if (o.some(y => {
+      const yk = String(y).replace(/\s/g, '');
+      return yk === k || (head.length >= 8 && yk.slice(0, 14) === head);
+    })) continue;
     o.push(x);
     if (cap && o.length >= cap) break;
   }
@@ -682,7 +690,16 @@ async function ask(text) {
   const hit = ranked[0] && ranked[0].s >= 13 && ranked[0].strong ? ranked[0].t : null;
   const cat = hit ? hit.cat : det.cat;
   const extra = hit ? String(hit.q || '').split(/\s+/).filter(Boolean) : [];
-  const matches = scoreItems(q, cat, det.kws, det.pre, det.neg, extra);
+  let matches = scoreItems(q, cat, det.kws, det.pre, det.neg, extra);
+  if (hit && extra.length) {
+    // 분야 안 판례 + 낱말이 이름에 걸린 판례를 함께 본다(분야 안에 자료가 적을 때 대비)
+    const wide = scoreItems(q, null, det.kws, null, null, extra);
+    const seen = new Set(matches.map(x => x.id));
+    for (const it of wide) {
+      if (matches.length >= 3) break;
+      if (!seen.has(it.id)) { matches.push(it); seen.add(it.id); }
+    }
+  }
 
   let t = pushTyping();
   await sleep(450);

@@ -38,17 +38,30 @@ NEW_CATS = {"medical", "defamation", "insurance", "neighbor", "housing", "resale
 SPECIFIC = {"build", "estate", "labor", "traffic", "family", "medical", "defamation",
             "insurance", "neighbor", "housing", "resale"}
 CAT_HINT = {
-    "build": re.compile(r"공사|도급|하도급|하자|지체상금|시공|기성|설비"),
-    "estate": re.compile(r"임대차|보증금|전세|건물인도|명도|권리금|월세|상가건물|소유권이전등기"),
-    "labor": re.compile(r"해고|임금|퇴직금|근로|산재|업무상재해|요양급여|장해급여|직장내괴롭힘|최저임금"),
-    "traffic": re.compile(r"교통사고|자동차|운전|음주운전|도주|과실비율"),
-    "family": re.compile(r"이혼|재산분할|양육|친권|상속|유류분|면접교섭|혼인"),
-    "medical": re.compile(r"의료|진료|수술|마취|병원|의사|설명의무|오진|분만"),
-    "defamation": re.compile(r"명예훼손|모욕|비방|악플|게시글|댓글|정보통신망"),
+    "build": re.compile(r"공사|도급|하도급|하자|지체상금|시공|기성|설비|건설"),
+    "estate": re.compile(r"임대차|보증금|전세|건물인도|명도|권리금|월세|상가건물|소유권이전등기|임차"),
+    "labor": re.compile(r"해고|임금|퇴직금|근로|산재|업무상재해|요양|장해|괴롭힘|최저임금|근로자"),
+    "traffic": re.compile(r"교통사고|자동차|운전|음주|도주|과실"),
+    "family": re.compile(r"이혼|재산분할|양육|친권|상속|유류분|면접교섭|혼인|가사"),
+    "medical": re.compile(r"의료|진료|수술|마취|병원|의사|설명의무|오진|분만|투약|감염|요양병원"),
+    "defamation": re.compile(r"명예훼손|모욕|비방|악플|게시글|댓글|정보통신망|유튜브|방송"),
     "insurance": re.compile(r"보험"),
-    "neighbor": re.compile(r"누수|층간소음|소음|반려견|공작물|이웃|곰팡이"),
-    "housing": re.compile(r"지역주택조합|분담금|분양|조합원|안심보장증서"),
-    "resale": re.compile(r"중고|물품대금|청약철회|환불|반품|전자상거래|매매대금|쇼핑몰"),
+    "neighbor": re.compile(r"누수|물이\s*새|층간|소음|반려견|개가\s*물|공작물|악취|담배|주차|화재|이웃"),
+    "housing": re.compile(r"지역주택조합|지주택|분담금|분양|조합원|안심보장증서|입주"),
+    "resale": re.compile(r"중고|물품대금|청약철회|환불|반품|전자상거래|매매대금|쇼핑몰|택배"),
+}
+ALLOW_AUTO = {
+    "build": {"civil", "criminal"},
+    "estate": {"civil", "criminal"},
+    "labor": {"civil", "admin"},
+    "traffic": {"criminal", "civil"},
+    "family": {"civil"},
+    "medical": {"civil", "criminal"},
+    "defamation": {"criminal", "civil"},
+    "insurance": {"civil", "criminal"},
+    "neighbor": {"civil", "criminal", "build", "estate"},
+    "housing": {"civil", "build", "estate"},
+    "resale": {"civil", "criminal"},
 }
 GENERIC_CATS = {"civil", "admin", "criminal"}
 
@@ -824,10 +837,10 @@ def main():
         hint = CAT_HINT.get(given)
         if given == "criminal2":
             cat = "criminal"
-        elif given in SPECIFIC and auto_cat in (GENERIC_CATS | {given}) and (
-                (hint and hint.search(name + " " + issues[:700] + " " + holding[:700]))
-                or (auto_cat in GENERIC_CATS and not by_name)):
+        elif given in SPECIFIC and (hint and hint.search(name + " " + issues[:700] + " " + holding[:700])):
             cat = given        # 생활 분야 검색으로 모은 사건은 그 분야로 (해고→행정, 교통사고→형사로 새지 않게)
+        elif given in SPECIFIC and auto_cat in ALLOW_AUTO.get(given, set()) and not by_name:
+            cat = given
         else:
             cat = auto_cat
         court, date, kind = court_of(r.get("header") or "")
@@ -897,7 +910,7 @@ def main():
     meta = {
         "total": len(out),
         "updated": max((it["date"] for it in out), default=""),
-        "built": "2026-12-17",
+        "built": __import__("datetime").date.today().isoformat(),
         "cats": {c: sum(1 for it in out if it["cat"] == c) for c in ORDER},
         "source": "국가법령정보센터(law.go.kr) 공개 판례",
     }
