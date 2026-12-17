@@ -17,7 +17,10 @@ def slice_between(text, start, end):
 
 tokens_fn = slice_between(app, "function tokens(q)", "function matchQ")
 match_block = slice_between(app, "const NQ = (s)", "async function ask(text)")
-doc = json.load(open(os.path.join(ROOT, "data", "precedents.json"), encoding="utf-8"))
+_idx = json.load(open(os.path.join(ROOT, "data", "index.json"), encoding="utf-8"))
+_T = _idx["tags"]
+doc = [{"id": r[0], "cat": r[1], "name": r[2], "case_no": r[5], "key_point": r[8],
+        "kw": " ".join(_T[int(i)] for i in r[9].split() if i)} for r in _idx["items"]]
 sit = json.load(open(os.path.join(ROOT, "data", "sit.json"), encoding="utf-8"))
 
 PRE = "const S={all:%s};const $=()=>({});" % json.dumps(doc[:1], ensure_ascii=False)

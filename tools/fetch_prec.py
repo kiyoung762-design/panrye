@@ -5,7 +5,7 @@
 
   python3 tools/fetch_prec.py search    # 카테고리별 검색 → data/raw/search_<cat>.json
   python3 tools/fetch_prec.py detail    # 검색 결과의 판례 본문 수집 → data/raw/prec_<seq>.json (재개 가능)
-  python3 tools/fetch_prec.py build     # 원문에서 필드 정제 → data/precedents.json
+  python3 tools/fetch_prec.py build     # 원문에서 필드 정제 → data/index.json + data/chunks/
 
 가짜 판례는 만들지 않는다. 모든 값은 law.go.kr 응답에서 그대로 뽑아 쓴다.
 """

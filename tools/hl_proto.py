@@ -94,7 +94,7 @@ def spans_for(d):
     return out
 
 if __name__ == '__main__':
-    fs = sorted(glob.glob('/workspace/panrye/data/p/*.json'))
+    fs = sorted(glob.glob('/workspace/panrye/data/chunks/*.json'))
     n_hl = []; n_none = 0; lens = []
     for f in fs:
         d = json.load(open(f))

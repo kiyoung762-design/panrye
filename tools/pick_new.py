@@ -3,7 +3,7 @@
 import json, os, re, sys
 
 RAW = 'data/raw'
-done = {os.path.basename(f)[:-5] for f in __import__('glob').glob('data/p/*.json')}
+done = {os.path.basename(f)[:-5] for f in __import__('glob').glob('data/chunks/*.json')}
 
 # (분야, 검색파일, 개수, 반드시 걸려야 하는 정규식, 가점 정규식)
 PICK = [

@@ -9,7 +9,7 @@ end = APP.index('/* ── 모달')
 BLOCK = APP[start:end]
 
 DATA = {}
-for f in sorted(glob.glob('/workspace/panrye/data/p/*.json')):
+for f in sorted(glob.glob('/workspace/panrye/data/chunks/*.json')):
     d = json.load(open(f, encoding='utf-8'))
     DATA[d['id']] = {'holding': d.get('holding') or '', 'issues': d.get('issues') or '', 'order': d.get('order') or ''}
 

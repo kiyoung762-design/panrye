@@ -2,7 +2,7 @@
 
 **세상에 모든 판례**
 
-「세모판」은 **세**상에 **모**든 **판**례의 줄임말입니다. 사기·대여금·공사대금·전세보증금·산재·교통사고·이혼·행정처분까지, 국가법령정보센터(law.go.kr)에 **공개된 실제 판례 2,124건**을 쉬운 3줄 요약과 만화 컷으로 보고 검색하는 앱입니다. 창작·각색된 사례는 한 건도 넣지 않았습니다.
+「세모판」은 **세**상에 **모**든 **판**례의 줄임말입니다. 사기·대여금·공사대금·전세보증금·산재·교통사고·이혼·행정처분까지, 국가법령정보센터(law.go.kr)에 **공개된 실제 판례 5,049건**을 쉬운 3줄 요약과 만화 컷으로 보고 검색하는 앱입니다. 창작·각색된 사례는 한 건도 넣지 않았습니다.
 
 - 앱: https://kiyoung762-design.github.io/panrye/
 
@@ -27,22 +27,31 @@
 - 수집: `tools/fetch_prec.py`(기본), `tools/expand.py`(생활 분야 확장 — 검색어 확대·대법원 판례 선별·병렬 수집) — 검색 결과에서 `precSeq`를 모아 본문의 `【판시사항】 【판결요지】 【전문】`을 그대로 저장
 - 정제: `tools/build.py` — 사건번호 접두어와 사건명·쟁점 키워드로 분야 분류, `【주문】`에서 결론 배지 추출, 사건명 괄호 요약·사실문장에서 '무슨 일'을 뽑아 쉬운 3줄 요약·만화 말풍선 생성
 - 변론 템플릿: `tools/sit/*.json` → `tools/build_sit.py` → `data/sit.json` (상황 유형 + 쟁점 변형, 브라우저에서 매칭하므로 서버비 0원)
-- 결과: `data/precedents.json`(목록·요약) + `data/p/{id}.json`(판례별 원문, 열 때 지연 로딩)
+- 결과(5만 건 대응 조각 분할 구조):
+  - `data/index.json` — **가벼운 목록·검색 인덱스** 한 파일. 사건번호·분야·사건명·법원·선고일·결론·한 줄 요약·검색 꼬리표만 담아 목록·검색·필터가 즉시 동작합니다. 법원·서식·결론 이름과 검색 꼬리표는 사전(dictionary)으로 한 번만 적고 행에는 번호만 넣어 **건당 약 236바이트**(2,124건이던 예전 단일 파일은 건당 약 2,600바이트). 5만 건이면 약 12MB(전송 시 gzip 약 3MB).
+  - `data/chunks/{id}.json` — **판례별 원문 조각**. 판결요지·판시사항·주문·3줄 요약·핵심 쟁점·만화 말풍선·서식 이름. 카드를 눌러 상세를 열 때 그 한 건만 받아 오고, 서비스워커가 런타임 캐시에 담아 두 번째부터는 오프라인에서도 열립니다.
+  - 목록 첫 화면에서 받는 것은 `index.json` + 만화 카드 4건의 조각뿐입니다(검수 스크립트가 확인).
+- 예전 단일 파일 `data/precedents.json`과 `data/p/`는 이 구조로 옮기고 지웠습니다.
 - `data/curated.json` — 대표 판례의 손으로 다듬은 3줄 요약·말풍선 문구
 
 ### 새 판례·상황을 추가하려면
 
 ```bash
-python3 tools/expand.py search        # 생활 분야 검색어 확장
-python3 tools/expand.py pick          # 아직 없는 후보(대법원·헌재) 선별
-python3 tools/expand.py detail 300    # 본문 수집(재개 가능·병렬)
-python3 tools/build.py                # 판례 데이터 재생성
+python3 tools/daily_expand.py --batch 2500 --push   # 매일 확장(권장): 선별→수집→조각 빌드→푸시
+python3 tools/expand.py search        # (선택) 생활 분야 검색어를 더 넓힐 때
+python3 tools/expand.py pick          # (수동) 아직 없는 후보(대법원·헌재) 선별
+python3 tools/expand.py detail 300    # (수동) 본문 수집(재개 가능·병렬)
+python3 tools/build.py                # (수동) 판례 데이터 재생성
 python3 tools/build_sit.py            # 변론 템플릿 합치기
 python3 tools/test_sit.py             # 상황 매칭 테스트(quickjs)
 git add data && git commit -m "판례 갱신" && git push
 ```
 
 > `data/raw/`(수집 원본)는 용량이 커서 저장소에서 제외했습니다. 위 명령으로 다시 만들 수 있습니다.
+>
+> `tools/daily_expand.py`는 **재개 가능**합니다 — `data/raw/prec_<seq>.json`이 이미 있으면 다시 받지 않으므로, 중간에 끊겨도 다음 실행이 이어서 받습니다. `data/progress.json`에 목표(기본 50,000건)와 실행 이력이 쌓이고, 목표에 닿으면 스스로 완료를 알립니다.
+>
+> 검수: `python3 tools/test_split.py`(목록·검색·분야 필터·상세 지연 로딩·변론 도우미·PRO·출처 표기) — 로컬은 `LD_LIBRARY_PATH=/workspace/.sysroot/root/usr/lib/x86_64-linux-gnu`, 라이브는 주소를 인자로.
 
 ## 구독·결제 뼈대 (세모판 PRO)
 

@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-수집한 원문(data/raw/prec_*.json)을 앱이 쓰는 형태로 정제해 data/precedents.json 을 만든다.
+수집한 원문(data/raw/prec_*.json)을 앱이 쓰는 형태로 정제해
+가벼운 목록·검색 인덱스(data/index.json)와 판례별 원문 조각(data/chunks/<id>.json)을 만든다.
 
 - 분야 분류: 사건번호 접두어(가단·가합·나·다 / 도·고단·노 / 구합·두·누 / 므·드단·스) + 사건명·판시사항 키워드
 - 결론 배지: 전문의 【주 문】에서 규칙으로 추출 (원문 그대로도 함께 저장)
@@ -10,11 +11,80 @@
 import json
 import os
 import re
+import sys
 import glob
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RAW = os.path.join(ROOT, "data", "raw")
-OUT = os.path.join(ROOT, "data", "precedents.json")
+OUT = os.path.join(ROOT, "data", "index.json")          # 가벼운 목록·검색 인덱스
+CHUNKS = os.path.join(ROOT, "data", "chunks")          # 판례별 원문 조각 (상세 모달에서만 받음)
+
+# 인덱스 한 행의 열 순서 — 앱(app.js)의 COLS 와 반드시 같아야 한다
+COLS = ["id", "cat", "name", "court", "date", "case_no", "verdict", "form", "snip", "tags"]
+SNIP_MAX = 42       # 카드에 보이는 한 줄 (한글 42자 ≈ 126바이트)
+
+# ── 검색 꼬리표(tags) 사전 ───────────────────────────────
+# 판례 본문에 실제로 들어 있는 '생활 낱말'을 골라 번호로만 저장한다.
+# (이름·카드 인덱스에 이미 보이는 말과 달리, 층간소음·전세사기처럼 본문에만 있는 말을 잡아낸다)
+LIFE_TERMS = [
+    "전세사기", "깡통전세", "전세보증금", "임대차보증금", "권리금", "층간소음", "층간흡연",
+    "누수", "곰팡이", "결로", "반려견", "개물림", "맹견", "소음", "악취", "담배연기",
+    "주차", "옹벽", "낙하물", "산재", "업무상재해", "과로사", "퇴직금", "임금체불",
+    "최저임금", "부당해고", "직장내괴롭힘", "보이스피싱", "전기통신금융사기", "스토킹",
+    "데이트폭력", "가정폭력", "몰카", "불법촬영", "악플", "모욕", "명예훼손", "유튜버",
+    "유튜브", "인터넷방송", "댓글", "카페글", "리뷰", "별점", "중고거래", "당근",
+    "중고나라", "번개장터", "청약철회", "환불", "반품", "택배", "쇼핑몰", "오픈마켓",
+    "공사대금", "하도급", "도급", "하자보수", "지체상금", "기성고", "설계변경",
+    "추가공사", "에어컨", "환기", "태양광", "보험금", "고지의무", "면책", "실손",
+    "해지환급금", "보험설계사", "지역주택조합", "분담금", "안심보장증서", "분양대금",
+    "입주지연", "의료사고", "설명의무", "오진", "수술", "마취", "분만", "투약",
+    "진료기록", "교통사고", "과실비율", "음주운전", "뺑소니", "도주", "무면허",
+    "후미추돌", "신호위반", "횡단보도", "어린이보호구역", "이혼", "재산분할", "양육비",
+    "친권", "면접교섭", "위자료", "상속", "유류분", "유언", "한정승인", "상속포기",
+    "사기", "횡령", "배임", "폭행", "상해", "협박", "공갈", "절도", "강요",
+    "주거침입", "재물손괴", "무고", "위증", "마약", "도박", "성희롱", "성폭력",
+    "대여금", "차용금", "차용증", "약정금", "구상금", "부당이득", "보증금", "투자금",
+    "동업", "정산금", "내용증명", "지급명령", "소멸시효", "상계", "영업정지", "과징금",
+    "부과처분", "정보공개", "국가배상", "손실보상", "토지수용", "면허취소", "세금",
+    "종합소득세", "양도소득세", "건강보험료", "국민연금", "산업안전", "중대재해",
+]
+_GLOBAL = ["사기", "폭행", "계약", "손해배상", "합의", "고소", "경찰", "검사", "법원",
+           "원고", "피고", "취소", "무효", "인정", "위법", "과실", "책임", "청구"]
+
+def load_vocab():
+    """수집기·확장기의 검색어까지 모아 검색 꼬리표 사전을 만든다."""
+    words = []
+    def add(ws):
+        for w in ws:
+            w = str(w).strip()
+            if 2 <= len(w) <= 12 and "(" not in w and "/" not in w and " " not in w:
+                words.append(w)
+    for _cat, ws in KW:
+        add(ws)
+    try:
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        import expand as _ex
+        for ws in _ex.EXTRA.values():
+            add(ws)
+        for ws in _ex.DEEP.values():
+            add(ws)
+        import fetch_prec as _fp
+        for _c, _n, qs in _fp.PLAN:
+            add(qs)
+    except Exception as e:  # noqa: BLE001
+        print("  ! 검색어 사전 일부를 못 읽음", e)
+    add(LIFE_TERMS)
+    seen, out = set(), []
+    for w in words:
+        if w not in seen:
+            seen.add(w)
+            out.append(w)
+    return out
+
+
+def tag_text(text, vocab, pairs):
+    """본문에 들어 있는 꼬리표 번호 → [4, 17, 88]"""
+    return [i for i, w in pairs if w in text]
 
 CAT_NAME = {
     "criminal": ("형사", "🚨"),
@@ -814,6 +884,10 @@ def load_curated():
 def main():
     curated = load_curated()
     featured = curated.pop("__featured__", []) if isinstance(curated, dict) else []
+    global VOCAB, VOCAB_ALL
+    VOCAB = load_vocab()
+    VOCAB_ALL = list(enumerate(VOCAB))
+    print("검색 꼬리표 사전", len(VOCAB), "개")
     items = []
     rich = []
     for path in sorted(glob.glob(os.path.join(RAW, "prec_*.json"))):
@@ -857,7 +931,13 @@ def main():
                           holding, r.get("full") or "", bsum)
         summary = cur.get("summary") or auto
         a, b = comic_of(cat, kp, holding, verdict, order, issues, name, r.get("full") or "")
-        kw = clean((name or "") + " " + kp + " " + issues[:400] + " " + holding[:400])
+        snip = clean(order_short or "")
+        if len(snip) < 24:
+            snip = kp
+        snip = snip[:SNIP_MAX]
+        # 검색 꼬리표 — 이름·카드에 이미 보이는 말은 빼고, 본문(판시사항·요지)의 생활 낱말만
+        body = name + " " + kp + " " + issues + " " + holding
+        tags = tag_text(body, VOCAB, VOCAB_ALL)
         light = {
             "id": cid,
             "cat": cat,
@@ -876,7 +956,8 @@ def main():
             "comic_a": cur.get("comic_a") or a,
             "comic_b": cur.get("comic_b") or b,
             "src": f"https://www.law.go.kr/LSW/precInfoP.do?precSeq={cid}&viewCls=precInfoP",
-            "kw": kw[:520],
+            "tags": tags,
+            "snip": snip,
             "o": order_short,
             "feat": (featured.index(cid) + 1) if cid in featured else 0,
         }
@@ -885,6 +966,12 @@ def main():
             "order": order[:1200],
             "issues": issues[:6000],
             "holding": holding[:7000],
+            "summary": summary,
+            "key_point": kp,
+            "form_q": light["form_q"],
+            "comic_a": light["comic_a"],
+            "comic_b": light["comic_b"],
+            "kind": light["kind"],
         }
         rich.append(full)
         items.append(light)
@@ -898,25 +985,76 @@ def main():
         out.append(it)
     out.sort(key=lambda x: x["date"], reverse=True)
     keep = {it["id"] for it in out}
-    json.dump(out, open(OUT, "w", encoding="utf-8"), ensure_ascii=False,
-              separators=(",", ":"))
-    pdir = os.path.join(ROOT, "data", "p")
-    os.makedirs(pdir, exist_ok=True)
+
+    # ── 상세 조각: data/chunks/<id>.json (카드를 눌렀을 때만 받아 간다)
+    os.makedirs(CHUNKS, exist_ok=True)
+    wrote = set()
     for f in rich:
         if f["id"] not in keep:
             continue
-        json.dump(f, open(os.path.join(pdir, f["id"] + ".json"), "w", encoding="utf-8"),
+        json.dump(f, open(os.path.join(CHUNKS, f["id"] + ".json"), "w", encoding="utf-8"),
                   ensure_ascii=False, separators=(",", ":"))
+        wrote.add(f["id"])
+    removed = 0
+    for fn in os.listdir(CHUNKS):
+        if fn.endswith(".json") and fn[:-5] not in keep:
+            os.remove(os.path.join(CHUNKS, fn))
+            removed += 1
+
+    # ── 가벼운 인덱스: 법원·서식·결론 이름은 사전으로 한 번만 적는다
+    court_dict, form_dict, ver_dict, tag_dict = [], [], [], []
+    def didx(d, v):
+        if v not in d:
+            d.append(v)
+        return d.index(v)
+    def tdidx(d, i):
+        i = int(i)
+        if i not in d:
+            d.append(i)
+        return d.index(i)
+    rows = []
+    for it in out:
+        rows.append([
+            it["id"],
+            it["cat"],
+            it["name"],
+            didx(court_dict, it["court"]),
+            it["date"],
+            it["case_no"],
+            didx(ver_dict, it["verdict"]),
+            didx(form_dict, it["form_q"]),
+            it["snip"],
+            " ".join(str(tdidx(tag_dict, t)) for t in it["tags"]),
+        ])
+    feat = [it["id"] for it in sorted([x for x in out if x["feat"]], key=lambda x: x["feat"])]
+    kinds = {it["id"]: it["kind"] for it in out if it["kind"] != "판결"}
     meta = {
+        "v": 2,
         "total": len(out),
         "updated": max((it["date"] for it in out), default=""),
         "built": __import__("datetime").date.today().isoformat(),
         "cats": {c: sum(1 for it in out if it["cat"] == c) for c in ORDER},
         "source": "국가법령정보센터(law.go.kr) 공개 판례",
     }
+    index = {
+        "v": 2,
+        "built": meta["built"],
+        "total": len(out),
+        "cats": meta["cats"],
+        "cols": COLS,
+        "court": court_dict,
+        "form": form_dict,
+        "verdict": ver_dict,
+        "tags": [VOCAB[i] for i in tag_dict],
+        "kinds": kinds,
+        "feat": feat,
+        "items": rows,
+    }
+    json.dump(index, open(OUT, "w", encoding="utf-8"), ensure_ascii=False,
+              separators=(",", ":"))
     json.dump(meta, open(os.path.join(ROOT, "data", "meta.json"), "w", encoding="utf-8"),
               ensure_ascii=False)
-    print("detail files", len(os.listdir(pdir)))
+    print("index rows", len(rows), "chunks", len(wrote), "removed", removed)
     cnt = {}
     for it in out:
         cnt[it["cat"]] = cnt.get(it["cat"], 0) + 1
@@ -925,7 +1063,8 @@ def main():
     for it in out:
         v[it["verdict"]] = v.get(it["verdict"], 0) + 1
     print("verdicts", v)
-    print("size", os.path.getsize(OUT) // 1024, "KB")
+    print("index", os.path.getsize(OUT) // 1024, "KB",
+          "(건당 %.0f B)" % (os.path.getsize(OUT) / max(1, len(rows))))
 
 
 if __name__ == "__main__":

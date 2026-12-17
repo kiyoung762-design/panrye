@@ -5,7 +5,9 @@
 | `fetch_prec.py search` | 국가법령정보센터 판례 검색(`precSc.do`)을 분야별 키워드로 돌아 `data/raw/search_<분야>.json` 생성 |
 | `fetch_prec.py detail [N] [targets.json]` | 검색 결과의 `precSeq` 본문을 받아 `data/raw/prec_<seq>.json` 저장 (이미 받은 건 건너뜀) |
 | `pick_targets.py` / `pick_targets2.py` / `pick_targets3.py` | 검색 후보에서 카테고리별로 고르게 수집 대상 목록 생성 |
-| `build.py` | 원문에서 분야·결론 배지·쟁점·요약·말풍선·서식 검색어를 뽑아 `data/precedents.json`, `data/p/*.json`, `data/meta.json` 생성 |
+| `build.py` | 원문에서 분야·결론 배지·쟁점·요약·말풍선·서식 검색어를 뽑아 가벼운 인덱스 `data/index.json`, 판례별 조각 `data/chunks/*.json`, `data/meta.json` 생성 |
+| `daily_expand.py` | 매일 확장(재개 가능): 후보 선별 → 본문 병렬 수집 → 조각 빌드 → (옵션) 푸시. `data/progress.json`에 목표 50,000건 대비 진행 기록 |
+| `test_split.py` | 조각 분할 구조 검수(목록·검색·필터·상세 지연 로딩·변론 도우미·PRO·출처, 콘솔 오류 0) |
 
 가짜 판례는 만들지 않는다. 모든 값은 law.go.kr 응답에서 그대로 추출한다.
 정제 규칙(분류·배지)을 바꾸면 `build.py`만 고치고 다시 돌리면 된다.

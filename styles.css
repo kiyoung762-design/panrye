@@ -360,3 +360,6 @@ html.splash-skip #splash{display:none}
   .splash-glow{animation:none}
   .splash{transition:opacity .3s linear}
 }
+
+/* 상세 모달 — 원문 조각을 받아 오는 동안의 자리 표시 */
+.loadline{color:#8fa2bf}

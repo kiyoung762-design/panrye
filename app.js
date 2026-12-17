@@ -31,7 +31,15 @@ const VGROUPS = [
 ];
 const VCLS = { 유죄: 'b-you', 무죄: 'b-mu', 인용: 'b-in', 기각: 'b-gi', 파기: 'b-pa', 각하: 'b-gak', 기타: 'b-etc' };
 
-const DATA_VER = '20261218-06';
+const DATA_VER = '20261218-07';
+const CATNM = {};
+CATS.forEach(([k, n]) => { CATNM[k] = n; });
+/* 판결 이름 → 색 그룹 (도구 build.py 의 VGROUP 과 같다) */
+const VGROUP_OF = {
+  '유죄': '유죄', '무죄': '무죄', '인용': '인용', '일부인용': '인용',
+  '청구기각': '기각', '상고기각': '기각', '항소기각': '기각', '기각': '기각',
+  '파기·환송': '파기', '각하': '각하', '기타': '기타'
+};
 const EV = {
   criminal: ['진단서·상해 사진', '카카오톡·문자 대화 내역', '목격자 진술·연락처', '수사기관 접수·사건번호'],
   civil: ['차용증·계약서 원본', '계좌이체 내역(거래명세)', '독촉 문자·내용증명', '보증인·증인 연락처'],
@@ -86,7 +94,8 @@ const EV_TOPIC = [
     '수술·시술 동의서', 'CT·MRI 등 영상 CD', '진료비 세부내역서', '의료분쟁조정중재원 감정 안내']]
 ];
 
-const S = { all: [], view: 'feed', cat: 'all', vg: 'all', q: '', page: 1, per: 24, featured: [] };
+const S = { all: [], view: 'feed', cat: 'all', vg: 'all', q: '', page: 1, per: 24,
+            featured: [], kinds: {}, total: 0 };
 const $ = (s, r) => (r || document).querySelector(s);
 const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -101,14 +110,58 @@ const sceneOf = (it) => `assets/comics/scene_${SCENE[it.cat] || 'court'}.webp`;
 const badge = (it) => `<span class="badge ${VCLS[it.vgroup] || 'b-etc'}">${esc(it.verdict)}</span>`;
 
 /* ── 데이터 ───────────────────────────── */
+/* 5만 건 대응 조각 분할 구조:
+   data/index.json  = 사건번호·제목·법원·선고일·결론·한줄요약·키워드만 (가벼운 목록 인덱스)
+   data/chunks/<id>.json = 판결요지·판시사항·주문·3줄요약 (상세 모달을 열 때만 받아 온다) */
+const COLS = ['id', 'cat', 'name', 'court', 'date', 'case_no', 'verdict', 'form', 'snip', 'tags'];
+const CHUNK_CACHE = new Map();
+let TAGDICT = [];
+
+function rowToItem(row, d) {
+  const verdict = d.verdict[row[6]] || '기타';
+  return {
+    id: row[0],
+    cat: row[1],
+    catnm: CATNM[row[1]] || '기타',
+    name: row[2],
+    court: d.court[row[3]] || '법원',
+    date: row[4],
+    case_no: row[5],
+    verdict: verdict,
+    vgroup: VGROUP_OF[verdict] || '기타',
+    form_q: d.form[row[7]] || '고소장',
+    snip: row[8] || '',
+    /* 검색 꼬리표는 번호로만 저장돼 있다 → 여기서 낱말로 편다 */
+    kw: String(row[9] || '').split(' ').filter(Boolean).map(i => TAGDICT[+i] || '').join(' '),
+    kind: (d.kinds && d.kinds[row[0]]) || '판결',
+    src: 'https://www.law.go.kr/LSW/precInfoP.do?precSeq=' + row[0] + '&viewCls=precInfoP'
+  };
+}
+
 async function load() {
-  const r = await fetch('data/precedents.json?v=' + DATA_VER);
-  S.all = await r.json();
-  S.featured = pickFeatured();
+  const r = await fetch('data/index.json?v=' + DATA_VER);
+  const d = await r.json();
+  TAGDICT = d.tags || [];
+  S.all = d.items.map(row => rowToItem(row, d));
+  S.kinds = d.kinds || {};
+  S.total = d.total || S.all.length;
+  S.featured = pickFeatured(d.feat || []);
   renderChips();
   renderFeed();
   renderRail();
   renderMeta();
+}
+
+/* 상세 조각 한 건 — 한 번 받으면 메모리에 남긴다 */
+async function getChunk(id) {
+  if (CHUNK_CACHE.has(id)) return CHUNK_CACHE.get(id);
+  const p = fetch('data/chunks/' + id + '.json?v=' + DATA_VER)
+    .then(r => r.json())
+    .catch(() => null);
+  CHUNK_CACHE.set(id, p);
+  const d = await p;
+  if (!d) CHUNK_CACHE.delete(id);
+  return d;
 }
 
 async function renderMeta() {
@@ -118,8 +171,9 @@ async function renderMeta() {
   if (el) el.textContent = `상황 유형 ${n}가지 × 쟁점 변형 ${m}가지 = ${c.toLocaleString()}가지 변론 조합 · 실제 판례 ${S.all.length.toLocaleString()}건에서 근거를 찾습니다`;
 }
 
-function pickFeatured() {
-  const marked = S.all.filter(it => it.feat).sort((a, b) => a.feat - b.feat);
+function pickFeatured(order) {
+  const byId = new Map(S.all.map(it => [it.id, it]));
+  const marked = order.map(id => byId.get(id)).filter(Boolean);
   if (marked.length) return marked;
   const pref = [
     ['criminal', /사기|횡령|보이스피싱/],
@@ -140,12 +194,24 @@ function pickFeatured() {
 function tokens(q) {
   return String(q).toLowerCase().split(/[^0-9a-z가-힣]+/).filter(t => t.length > 1);
 }
+/* '전세사기'처럼 붙여 쓴 말이 자료에 '전세'와 '사기'로 나뉘어 있어도 찾도록
+   짧은 낱말이 둘 다 들어 있으면 맞는 것으로 본다. */
+function hitToken(hay, t) {
+  if (hay.includes(t)) return true;
+  if (t.length > 2 && hay.includes(t.slice(0, -1))) return true;
+  if (t.length >= 4) {
+    for (let i = 2; i <= t.length - 2; i++) {
+      if (hay.includes(t.slice(0, i)) && hay.includes(t.slice(i))) return true;
+    }
+  }
+  return false;
+}
 function matchQ(it, q) {
   if (!q) return true;
   const tk = tokens(q);
   if (!tk.length) return true;
-  const hay = (it.name + ' ' + it.case_no + ' ' + it.key_point + ' ' + it.kw + ' ' + it.catnm).toLowerCase();
-  return tk.every(t => hay.includes(t) || (t.length > 2 && hay.includes(t.slice(0, -1))));
+  const hay = (it.name + ' ' + it.case_no + ' ' + it.snip + ' ' + it.kw + ' ' + it.catnm).toLowerCase();
+  return tk.every(t => hitToken(hay, t));
 }
 function filtered() {
   return S.all.filter(it =>
@@ -162,8 +228,7 @@ function renderChips() {
   v.innerHTML = VGROUPS.map(([k, n]) => `<button class="chip${S.vg === k ? ' on' : ''}" data-vg="${k}">${n}</button>`).join('');
 }
 function cardHTML(it) {
-  let snip = String(it.o || '').replace(/^\d+\.\s*/, '').trim();
-  if (snip.length < 24) snip = it.key_point || snip;
+  const snip = it.snip || it.name;
   return `<button class="card" data-id="${it.id}">
     <div class="head">
       <img class="thumb" src="${sceneOf(it)}" alt="" loading="lazy" decoding="async">
@@ -195,8 +260,8 @@ function renderRail() {
     <button class="comiccard" data-id="${it.id}">
       <div class="shot">
         <img src="${sceneOf(it)}" alt="" loading="lazy" decoding="async">
-        <div class="bub a">${esc(it.comic_a)}</div>
-        <div class="bub b">${esc(it.comic_b)}</div>
+        <div class="bub a" data-bub="a"></div>
+        <div class="bub b" data-bub="b"></div>
       </div>
       <div class="txt">
         <div class="cat">${esc(it.catnm)} · ${esc(it.verdict)}</div>
@@ -204,6 +269,17 @@ function renderRail() {
         <div class="mt">${esc(it.court)} ${esc(it.case_no)}</div>
       </div>
     </button>`).join('');
+  // 말풍선 문구는 상세 조각에서 채운다(4건뿐이라 가볍다)
+  S.featured.forEach(async it => {
+    const d = await getChunk(it.id);
+    if (!d) return;
+    const card = $(`.comiccard[data-id="${it.id}"]`);
+    if (!card) return;
+    const a = $('[data-bub="a"]', card), b = $('[data-bub="b"]', card);
+    if (a && d.comic_a) a.textContent = d.comic_a;
+    if (b && d.comic_b) b.textContent = d.comic_b;
+    card.classList.add('ready');
+  });
 }
 
 /* ── 원문 핵심문장 하이라이트 ─────────────── */
@@ -329,11 +405,12 @@ function rawHTML(d) {
 }
 
 /* ── 모달 ─────────────────────────────── */
+/* 목록 인덱스만으로는 바로 그린다 → 원문 조각(data/chunks/<id>.json)을 받아
+    3줄 요약·핵심 쟁점·판결요지·서식 버튼을 채운다. */
 async function openModal(id) {
   const it = S.all.find(x => x.id === id);
   if (!it) return;
   const m = $('#modal');
-  const form = DOCUHUB + encodeURIComponent(it.form_q);
   m.innerHTML = `<div class="dim" data-close></div>
   <div class="sheet">
     <div class="bar"><i></i></div>
@@ -347,30 +424,28 @@ async function openModal(id) {
 
       <div class="comic">
         <img src="${sceneOf(it)}" alt="판례 상황 만화">
-        <div class="bub a">${esc(it.comic_a)}</div>
-        <div class="bub b">${esc(it.comic_b)}</div>
+        <div class="bub a" id="bubA"></div>
+        <div class="bub b" id="bubB"></div>
         <div class="badge-comic">🎨 만화로 보는 판례</div>
       </div>
 
       <div class="bigv">
         <div><div class="k">법원의 결론</div><div class="v">${esc(it.verdict)}</div></div>
-        <div class="o" id="orderBox"></div>
+        <div class="o" id="orderBox">${esc(it.snip)}</div>
       </div>
 
-      <div class="blk"><h3>📌 쉬운 3줄 요약</h3>
-        <ul class="steps">${(it.summary || []).map((s, i) => `<li><b>${i + 1}</b><span>${esc(s)}</span></li>`).join('')}</ul>
+      <div class="blk" id="sumBlk"><h3>📌 쉬운 3줄 요약</h3>
+        <ul class="steps"><li><b>1</b><span class="loadline">불러오는 중…</span></li></ul>
       </div>
 
-      <div class="blk"><h3>⚖️ 핵심 쟁점</h3><p class="kp">${esc(it.key_point)}</p></div>
+      <div class="blk"><h3>⚖️ 핵심 쟁점</h3><p class="kp" id="kpBox">불러오는 중…</p></div>
 
       <div class="blk"><h3>📄 실제 판결요지 <em>국가법령정보센터 원문</em></h3>
         <p class="rawhint">✍️ <b>금색 굵은 글씨</b>가 이 사건의 핵심 판단 부분입니다</p>
         <div class="raw" id="rawBox">불러오는 중…</div>
       </div>
 
-      <div class="acts">
-        <a class="btn gold" href="${form}" target="_blank" rel="noopener">📝 서식왕에서 「${esc(it.form_q)}」 찾기</a>
-      </div>
+      <div class="acts" id="actsBox"></div>
 
       <div class="srcbox" data-case-no="${esc(it.case_no)}">
         <div class="srcl"><span aria-hidden="true">🏛️</span><b>출처</b> 법제처 국가법령정보센터(law.go.kr) 공개 판례</div>
@@ -386,24 +461,42 @@ async function openModal(id) {
   m.scrollTop = 0;
   const sheet = $('.sheet', m);
   sheet.scrollTop = 0;
-  try {
-    const r = await fetch(`data/p/${it.id}.json?v=${DATA_VER}`);
-    const d = await r.json();
-    const ob = document.getElementById('orderBox');
-    if (ob && d.order) ob.textContent = d.order.length > 92 ? d.order.slice(0, 92) + '…' : d.order;
-    const rb = document.getElementById('rawBox');
-    if (rb) {
-      rb.innerHTML = rawHTML(d);
-      // 핵심 문장이 접힌 영역 밖에 있으면 그 문장이 바로 보이도록 스크롤
-      const first = $('strong.hl', rb);
-      if (first) {
-        const top = first.offsetTop - rb.offsetTop;
-        if (top > rb.clientHeight - 46) rb.scrollTop = top - 14;
-      }
-    }
-  } catch (e) {
+
+  const d = await getChunk(it.id);
+  if (!$('#modal').classList.contains('on') || $('#rawBox') == null) return;   // 그새 닫혔다
+  if (!d) {
     const rb = document.getElementById('rawBox');
     if (rb) rb.textContent = '원문을 불러오지 못했습니다. 아래 「국가법령정보센터」 링크에서 확인해 주세요.';
+    const sb = document.getElementById('sumBlk');
+    if (sb) sb.remove();
+    return;
+  }
+  const sum = document.getElementById('sumBlk');
+  if (sum && d.summary) {
+    sum.innerHTML = `<h3>📌 쉬운 3줄 요약</h3>
+      <ul class="steps">${d.summary.map((s, i) => `<li><b>${i + 1}</b><span>${esc(s)}</span></li>`).join('')}</ul>`;
+  }
+  const kp = document.getElementById('kpBox');
+  if (kp && d.key_point) kp.textContent = d.key_point;
+  const ba = document.getElementById('bubA'), bb = document.getElementById('bubB');
+  if (ba && d.comic_a) ba.textContent = d.comic_a;
+  if (bb && d.comic_b) bb.textContent = d.comic_b;
+  const ob = document.getElementById('orderBox');
+  if (ob && d.order) ob.textContent = d.order.length > 92 ? d.order.slice(0, 92) + '…' : d.order;
+  const acts = document.getElementById('actsBox');
+  if (acts) {
+    const formQ = d.form_q || it.form_q;
+    acts.innerHTML = `<a class="btn gold" href="${DOCUHUB + encodeURIComponent(formQ)}" target="_blank" rel="noopener">📝 서식왕에서 「${esc(formQ)}」 찾기</a>`;
+  }
+  const rb = document.getElementById('rawBox');
+  if (rb) {
+    rb.innerHTML = rawHTML(d);
+    // 핵심 문장이 접힌 영역 밖에 있으면 그 문장이 바로 보이도록 스크롤
+    const first = $('strong.hl', rb);
+    if (first) {
+      const top = first.offsetTop - rb.offsetTop;
+      if (top > rb.clientHeight - 46) rb.scrollTop = top - 14;
+    }
   }
 }
 function closeModal() {
@@ -499,7 +592,7 @@ function scoreItems(text, cat, kws, pre, neg, extra) {
   const strict = !!(extra && extra.length);   // 상황 키워드가 있으면 그 낱말이 걸린 판례 우선
   const scored = S.all.map(it => {
     let s = 0, nameHits = 0, otherHits = 0;
-    const nm = it.name.toLowerCase(), kp = it.key_point.toLowerCase(), kw = it.kw.toLowerCase();
+    const nm = it.name.toLowerCase(), kp = it.snip.toLowerCase(), kw = it.kw.toLowerCase();
     for (const t of tk) {
       if (!t || t.length < 2) continue;
       const t2 = t.length > 2 ? t.slice(0, -1) : t;
@@ -512,7 +605,7 @@ function scoreItems(text, cat, kws, pre, neg, extra) {
     if (inCat) s += 8;
     if (pre && inCat && pre.test(it.name)) s += 13;
     if (neg && neg.test(it.name)) s -= 22;
-    else if (neg && neg.test(it.key_point || '')) s -= 12;   // 이름은 맞지만 쟁점이 다른 판례
+    else if (neg && neg.test(it.snip || '')) s -= 12;         // 이름은 맞지만 쟁점이 다른 판례
     return { it, s };
   }).filter(x => x.s > 0);
   scored.sort((a, b) => b.s - a.s || (a.it.date < b.it.date ? 1 : -1));
@@ -736,12 +829,11 @@ async function ask(text) {
   let full = null;
   if (top) {
     try {
-      const r = await fetch(`data/p/${top.id}.json?v=${DATA_VER}`);
-      full = await r.json();
+      full = await getChunk(top.id);
     } catch (e) { /* 오프라인이면 요약본으로 */ }
   }
   const holdTxt = (full && full.holding) || (top ? top.kw : '');
-  const issTxt = (full && full.issues) || (top ? top.key_point : '');
+  const issTxt = (full && full.issues) || (top ? top.snip : '');
 
   // ── ② 변론 포인트
   t = pushTyping(); await sleep(520); t.remove();
@@ -752,9 +844,10 @@ async function ask(text) {
     const hs = sentences(holdTxt, 2, MARK_POS);
     if (hs[0]) points.push(`내 편에 유리한 판시 — ${hs[0]}`);
     if (hs[1]) points.push(`한 번 더 밀어붙일 근거 — ${hs[1]}`);
-    if (top.key_point) points.push(`이 사건의 핵심 쟁점 — ${top.key_point}`);
+    const tkp = (full && full.key_point) || (top && top.snip) || '';
+    if (tkp) points.push(`이 사건의 핵심 쟁점 — ${tkp}`);
   }
-  if (top) points.push(`법원이 내린 결론 — ${top.verdict}${top.key_point ? ` (쟁점: ${top.key_point})` : ''}`);
+  if (top) points.push(`법원이 내린 결론 — ${top.verdict}${(full && full.key_point) ? ` (쟁점: ${full.key_point})` : ''}`);
   pushMsg(`<h4>① 법정 변론 포인트</h4>
     ${mods.length ? `<p class="modline">🔎 함께 살핀 쟁점: ${mods.map(m => `<b>${esc(m.t)}</b>`).join(' · ')}</p>` : ''}
     <ul>${uniqList(points, 6).map(x => `<li>${esc(x)}</li>`).join('')}</ul>`);
@@ -765,7 +858,7 @@ async function ask(text) {
   const rSay = hit ? hit.r[0] : '';
   const rAns = hit ? hit.r[1] : '';
   const modR = mods.map(m => m.r).filter(Boolean);
-  const law = (top && (sentences(holdTxt, 1, MARK_POS)[0] || top.key_point)) || '';
+  const law = (top && (sentences(holdTxt, 1, MARK_POS)[0] || (full && full.key_point) || top.snip)) || '';
   pushMsg(`<h4>② 상대방 예상 반박 &amp; 대응</h4>
     ${rSay ? `<p><b>상대는 이렇게 나옵니다.</b> ${esc(rSay)}</p><p><b>이렇게 받아치세요.</b> ${esc(rAns)}</p>` : ''}
     ${law ? `<p><b>판례가 뒷받침합니다.</b> ${top ? `「${esc(top.court)} ${esc(top.case_no)}」는 “${esc(String(law).slice(0, 150))}”라고 판단했습니다.` : esc(law)}</p>` : ''}
