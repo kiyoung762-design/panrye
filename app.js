@@ -24,7 +24,7 @@ const VGROUPS = [
 ];
 const VCLS = { 유죄: 'b-you', 무죄: 'b-mu', 인용: 'b-in', 기각: 'b-gi', 파기: 'b-pa', 각하: 'b-gak', 기타: 'b-etc' };
 
-const DATA_VER = '20261217-4';
+const DATA_VER = '20261217-5';
 const S = { all: [], view: 'feed', cat: 'all', vg: 'all', q: '', page: 1, per: 24, featured: [] };
 const $ = (s, r) => (r || document).querySelector(s);
 const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
@@ -221,44 +221,54 @@ function setView(v) {
 /* ── 변론 도우미 ──────────────────────── */
 const SCENARIO = [
   { re: /(돈|금전).*(빌려|빌려줬|빌려주|대여|차용|꿔)|갚지|안\s*갚|못\s*받|떼먹|사채|이자|보증서|보증해/, cat: 'civil',
+    pre: /(대여금|차용금|약정금|금전소비대차|대여금등)/,
     kw: ['대여금', '차용금', '약정금', '구상금', '부당이득', '보증금'] },
   { re: /공사|도급|하도급|시공|기성|공사비|공사대금|하자|보수|철거|설비|장비|자재|현장/, cat: 'build',
+    pre: /(공사대금|하도급|도급|하자|지체상금)/,
     kw: ['공사대금', '도급', '하도급', '하자', '지체상금', '시공'] },
   { re: /전세|보증금|집주인|임대|월세|상가|권리금|명도|퇴거|계약갱신|재계약|관리비|누수|층간/, cat: 'estate',
+    pre: /(임대차|보증금|건물인도|전세|권리금|소유권이전등기)/,
     kw: ['임대차', '보증금', '건물인도', '전세', '권리금', '소유권이전등기'] },
   { re: /산재|다쳤|다쳐|부상|업무상|재해|요양|장해|현장에서|떨어져|깔려|과로|직업병/, cat: 'labor',
+    pre: /(산업재해|업무상재해|재해|요양|장해|평균임금)/,
     kw: ['업무상재해', '산업재해', '재해', '장해', '요양', '평균임금'] },
   { re: /해고|임금|월급|퇴직금|야근|수당|최저임금|부당|징계|권고사직|실업급여/, cat: 'labor',
+    pre: /(해고|임금|퇴직금|근로)/,
     kw: ['해고', '임금', '퇴직금', '근로'] },
   { re: /교통사고|접촉사고|뺑소니|음주운전|과실|차대|후미|추돌|신호위반|보험금|운전/, cat: 'traffic',
+    pre: /(교통사고|손해배상\(자\)|도주|보험금|구상금)/,
     kw: ['교통사고', '손해배상(자)', '도주', '보험금', '구상금', '과실'] },
   { re: /이혼|재산분할|양육|위자료|상속|유언|유류분|친권|면접교섭|혼인|배우자|외도|가정폭력/, cat: 'family',
+    pre: /(이혼|재산분할|양육|유류분|상속|친권|면접교섭)/,
     kw: ['이혼', '재산분할', '양육', '유류분', '상속', '친권', '위자료'] },
   { re: /사기|고소|횡령|배임|폭행|협박|명예훼손|모욕|성추행|성폭력|절도|보이스피싱|도박|마약|스토킹|무고|사문서/, cat: 'criminal',
+    pre: /(사기|횡령|배임|폭행|명예훼손|모욕|성폭력|유사수신|음주운전)/,
     kw: ['사기', '횡령', '배임', '폭행', '명예훼손', '성폭력', '유사수신'] },
   { re: /영업정지|과징금|세금|과세|국세|지방세|면허|행정|처분|구제|인허가|벌금|취소/, cat: 'admin',
+    pre: /(처분|부과|과징금|영업정지|허가|취소|징수)/,
     kw: ['처분', '부과', '과징금', '영업정지', '허가', '조세', '취소'] }
 ];
 
 function detect(text) {
   const t = text.replace(/\s+/g, ' ');
-  let best = null, bestScore = 0, kws = [];
+  let best = null, bestScore = 0, kws = [], pre = null;
   for (const sc of SCENARIO) {
     const m = t.match(sc.re);
     if (m) {
       const sc2 = (m[0] || '').length + 2;
-      if (sc2 > bestScore) { bestScore = sc2; best = sc.cat; }
+      if (sc2 > bestScore) { bestScore = sc2; best = sc.cat; pre = sc.pre || null; }
       kws = kws.concat(sc.kw);
     }
   }
-  return { cat: best, kws };
+  return { cat: best, kws, pre };
 }
 
-function scoreItems(text, cat, kws) {
+function scoreItems(text, cat, kws, pre) {
   const tk = tokens(text).concat(kws);
   const scored = S.all.map(it => {
     let s = 0;
     if (cat && it.cat === cat) s += 9;
+    if (pre && it.cat === cat && pre.test(it.name)) s += 13;
     for (const t of tk) {
       if (!t || t.length < 2) continue;
       const nm = it.name.toLowerCase(), kp = it.key_point.toLowerCase(), kw = it.kw.toLowerCase();
@@ -276,7 +286,7 @@ function scoreItems(text, cat, kws) {
 const MARK_POS = /(인정된다|성립한다|해당한다|타당하다|위법하다|무효|책임이 있다|지급하여야|받아들일 수 없다|받아들이기 어렵다|파기|기각|취소|인용|유죄|무죄|보장|구제)/;
 function sentences(text, n, pref) {
   const parts = String(text || '').split(/(?<=[.다])\s+/).map(s => s.trim())
-    .filter(s => s.length >= 22 && s.length <= 150);
+    .filter(s => s.length >= 22 && s.length <= 118);
   const pick = [];
   for (const p of parts) {
     if (pref && pref.test(p)) pick.push(p);
@@ -320,8 +330,8 @@ async function ask(text) {
   if (!q) return;
   pushMsg(esc(q), true);
   $('#chatInput').value = '';
-  const { cat, kws } = detect(q);
-  const matches = scoreItems(q, cat, kws);
+  const { cat, kws, pre } = detect(q);
+  const matches = scoreItems(q, cat, kws, pre);
 
   let t = pushTyping();
   await sleep(500);

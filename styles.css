@@ -231,4 +231,5 @@ img{display:block;max-width:100%}
 .tabbar .ti{font-size:18px;line-height:1}
 [hidden]{display:none !important}
 .view{animation:fade .2s ease}
+#view-feed{padding-bottom:72px}
 @keyframes fade{from{opacity:.3}to{opacity:1}}
