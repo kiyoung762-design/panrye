@@ -21,7 +21,7 @@ CHUNKS = os.path.join(ROOT, "data", "chunks")          # 판례별 원문 조각
 
 # 인덱스 한 행의 열 순서 — 앱(app.js)의 COLS 와 반드시 같아야 한다
 COLS = ["id", "cat", "name", "court", "date", "case_no", "verdict", "form", "snip", "tags"]
-SNIP_MAX = 42       # 카드에 보이는 한 줄 (한글 42자 ≈ 126바이트)
+SNIP_MAX = 48       # 카드에 보이는 두 줄 (한글 48자 ≈ 150바이트)
 
 # ── 검색 꼬리표(tags) 사전 ───────────────────────────────
 # 판례 본문에 실제로 들어 있는 '생활 낱말'을 골라 번호로만 저장한다.
@@ -931,10 +931,11 @@ def main():
                           holding, r.get("full") or "", bsum)
         summary = cur.get("summary") or auto
         a, b = comic_of(cat, kp, holding, verdict, order, issues, name, r.get("full") or "")
-        snip = clean(order_short or "")
+        snip = clean(re.sub(r"^\d+\.\s*", "", order_short or ""))
         if len(snip) < 24:
             snip = kp
-        snip = snip[:SNIP_MAX]
+        if len(snip) > SNIP_MAX:
+            snip = snip[:SNIP_MAX].rstrip(" ,·") + "…"
         # 검색 꼬리표 — 이름·카드에 이미 보이는 말은 빼고, 본문(판시사항·요지)의 생활 낱말만
         body = name + " " + kp + " " + issues + " " + holding
         tags = tag_text(body, VOCAB, VOCAB_ALL)
