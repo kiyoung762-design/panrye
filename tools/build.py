@@ -331,7 +331,7 @@ def main():
             "src": f"https://www.law.go.kr/LSW/precInfoP.do?precSeq={cid}&viewCls=precInfoP",
             "kw": kw[:900],
             "o": order_short,
-            "feat": 1 if cid in featured else 0,
+            "feat": (featured.index(cid) + 1) if cid in featured else 0,
         }
         full = {
             "id": cid,

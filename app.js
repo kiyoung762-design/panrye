@@ -24,7 +24,7 @@ const VGROUPS = [
 ];
 const VCLS = { 유죄: 'b-you', 무죄: 'b-mu', 인용: 'b-in', 기각: 'b-gi', 파기: 'b-pa', 각하: 'b-gak', 기타: 'b-etc' };
 
-const DATA_VER = '20261217-3';
+const DATA_VER = '20261217-4';
 const S = { all: [], view: 'feed', cat: 'all', vg: 'all', q: '', page: 1, per: 24, featured: [] };
 const $ = (s, r) => (r || document).querySelector(s);
 const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
@@ -50,12 +50,8 @@ async function load() {
 }
 
 function pickFeatured() {
-  const marked = S.all.filter(it => it.feat);
-  if (marked.length) {
-    return ['criminal', 'civil', 'labor', 'traffic']
-      .map(c => marked.find(it => it.cat === c))
-      .filter(Boolean);
-  }
+  const marked = S.all.filter(it => it.feat).sort((a, b) => a.feat - b.feat);
+  if (marked.length) return marked;
   const pref = [
     ['criminal', /사기|횡령|보이스피싱/],
     ['civil', /대여금|차용금|약정금|구상금/],
@@ -97,7 +93,8 @@ function renderChips() {
   v.innerHTML = VGROUPS.map(([k, n]) => `<button class="chip${S.vg === k ? ' on' : ''}" data-vg="${k}">${n}</button>`).join('');
 }
 function cardHTML(it) {
-  const snip = it.o || (it.summary && it.summary[2]) || it.key_point || '';
+  let snip = String(it.o || '').replace(/^\d+\.\s*/, '').trim();
+  if (snip.length < 24) snip = it.key_point || snip;
   return `<button class="card" data-id="${it.id}">
     <div class="head">
       <img class="thumb" src="${sceneOf(it)}" alt="" loading="lazy" decoding="async">
