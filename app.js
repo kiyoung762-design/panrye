@@ -24,7 +24,7 @@ const VGROUPS = [
 ];
 const VCLS = { 유죄: 'b-you', 무죄: 'b-mu', 인용: 'b-in', 기각: 'b-gi', 파기: 'b-pa', 각하: 'b-gak', 기타: 'b-etc' };
 
-const DATA_VER = '20261217-9';
+const DATA_VER = '20261217-10';
 const S = { all: [], view: 'feed', cat: 'all', vg: 'all', q: '', page: 1, per: 24, featured: [] };
 const $ = (s, r) => (r || document).querySelector(s);
 const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
@@ -371,20 +371,32 @@ async function ask(text) {
   const holdS = sentences(holdTxt, 2, MARK_POS);
   const issueS = sentences(issTxt, 1);
   t = pushTyping(); await sleep(600); t.remove();
-  pushMsg(`<h4>① 법정 변론 포인트</h4>
-    <ul>
-      <li><b>내 편에 유리한 판시</b> — ${esc(holdS[0] || top.holding_first || top.key_point)}</li>
-      ${holdS[1] ? `<li><b>한 번 더 밀어붙일 근거</b> — ${esc(holdS[1])}</li>` : ''}
-      <li><b>이 사건의 핵심 쟁점</b> — ${esc(top.key_point)}</li>
-      <li><b>법원이 내린 결론</b> — ${esc(top.verdict)}</li>
-    </ul>`);
+  const seenKey = [];
+  const uniq = [];
+  const addPoint = (label, txt) => {
+    if (!txt) return;
+    const k = String(txt).replace(/\s/g, '').slice(0, 26);
+    if (seenKey.some(x => x === k)) return;
+    seenKey.push(k);
+    uniq.push(`<li><b>${label}</b> — ${esc(txt)}</li>`);
+  };
+  addPoint('내 편에 유리한 판시', holdS[0]);
+  addPoint('한 번 더 밀어붙일 근거', holdS[1]);
+  addPoint('이 사건의 핵심 쟁점', top.key_point);
+  uniq.push(`<li><b>법원이 내린 결론</b> — ${esc(top.verdict)}</li>`);
+  pushMsg(`<h4>① 법정 변론 포인트</h4><ul>${uniq.join('')}</ul>`);
   await sleep(700);
 
   // ③ 반박 & 대응
   t = pushTyping(); await sleep(650); t.remove();
+  const issDup = String(issueS[0] || '').replace(/\s/g, '').slice(0, 26) ===
+                 String(holdS[0] || '').replace(/\s/g, '').slice(0, 26);
+  const rebut = issDup
+    ? '사실관계가 다르고 증거가 부족하다고 다투거나, 상대방에게도 책임이 있다고 맞설 수 있습니다.'
+    : `“${esc(issueS[0] || top.key_point)}” 같은 점을 문제 삼으며, 사실관계가 다르다고 다툴 수 있습니다.`;
   pushMsg(`<h4>② 상대방 예상 반박 &amp; 대응</h4>
-    <p><b>상대방은 이렇게 나올 수 있습니다.</b> “${esc(issueS[0] || top.key_point)}” 같은 점을 문제 삼으며, 사실관계가 다르다고 다툴 수 있습니다.</p>
-    <p><b>대응 논리.</b> 위 판례는 같은 쟁점에서 “${esc(holdS[0] || top.key_point)}”라고 판단했습니다. 같은 사실관계라면 이 법리를 그대로 원용할 수 있습니다.</p>
+    <p><b>상대방은 이렇게 나올 수 있습니다.</b> ${issDup ? '' : ''}${rebut}</p>
+    <p><b>대응 논리.</b> 위 판례는 같은 쟁점에서 “${esc((issDup ? (holdS[1] || holdS[0]) : holdS[0]) || top.key_point)}”라고 판단했습니다. 같은 사실관계라면 이 법리를 그대로 원용할 수 있습니다.</p>
     ${matches[1] ? `<p><b>보강 판례.</b> 「${esc(matches[1].court)} ${esc(matches[1].case_no)}」도 함께 인용하면 주장이 단단해집니다.</p>` : ''}`);
   await sleep(700);
 
