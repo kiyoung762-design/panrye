@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-판례ON 수집기 — 국가법령정보센터(law.go.kr) 공개 판례를 실제로 조회해 모은다.
+세모판 수집기 — 국가법령정보센터(law.go.kr) 공개 판례를 실제로 조회해 모은다.
 
   python3 tools/fetch_prec.py search    # 카테고리별 검색 → data/raw/search_<cat>.json
   python3 tools/fetch_prec.py detail    # 검색 결과의 판례 본문 수집 → data/raw/prec_<seq>.json (재개 가능)

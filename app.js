@@ -1,4 +1,4 @@
-/* 판례ON — 실제 공개 판례(국가법령정보센터) 기반 앱 */
+/* 세모판 — 실제 공개 판례(국가법령정보센터) 기반 앱 */
 'use strict';
 
 const DOCUHUB = 'https://kiyoung762-design.github.io/docuhub/?q=';
@@ -620,7 +620,7 @@ async function ask(text) {
 
   if (!matches.length) {
     t.remove();
-    pushMsg(`<h4>판례ON 변론 도우미</h4>
+    pushMsg(`<h4>세모판 변론 도우미</h4>
       <p>말씀하신 사안과 딱 맞는 판례를 찾지 못했습니다. 사건 분야를 조금 더 구체적으로 알려 주세요.</p>
       <ul><li>예: “돈을 빌려줬는데 갚지 않아요”</li><li>예: “공사 대금을 못 받았습니다”</li><li>예: “일하다 다쳤는데 산재가 될까요”</li></ul>`);
     return;

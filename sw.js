@@ -1,7 +1,7 @@
-/* 판례ON 서비스워커
+/* 세모판 서비스워커
    - 앱 코드(HTML·CSS·JS·판례 목록): 네트워크 우선 → 항상 최신, 오프라인이면 캐시
    - 이미지·판례 원문 상세: 캐시 우선 → 한 번 받으면 오프라인에서도 즉시 */
-const VER = 'panryeon-v8';
+const VER = 'semopan-v9';
 const SHELL = [
   './',
   'index.html',
