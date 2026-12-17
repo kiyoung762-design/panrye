@@ -287,7 +287,7 @@ html.splash-skip #splash{display:none}
 
 .splash-emblem{display:grid; place-items:center; animation:spPop .7s cubic-bezier(.22,.9,.28,1) both}
 .splash-emblem svg{
-  width:clamp(132px,36vw,164px); height:auto; display:block; overflow:visible;
+  width:clamp(148px,41vw,196px); height:auto; display:block; overflow:visible;
 }
 
 .splash-name{
