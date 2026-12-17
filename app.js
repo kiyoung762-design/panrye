@@ -24,6 +24,7 @@ const VGROUPS = [
 ];
 const VCLS = { 유죄: 'b-you', 무죄: 'b-mu', 인용: 'b-in', 기각: 'b-gi', 파기: 'b-pa', 각하: 'b-gak', 기타: 'b-etc' };
 
+const DATA_VER = '20261217-3';
 const S = { all: [], view: 'feed', cat: 'all', vg: 'all', q: '', page: 1, per: 24, featured: [] };
 const $ = (s, r) => (r || document).querySelector(s);
 const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
@@ -40,7 +41,7 @@ const badge = (it) => `<span class="badge ${VCLS[it.vgroup] || 'b-etc'}">${esc(i
 
 /* ── 데이터 ───────────────────────────── */
 async function load() {
-  const r = await fetch('data/precedents.json', { cache: 'force-cache' });
+  const r = await fetch('data/precedents.json?v=' + DATA_VER);
   S.all = await r.json();
   S.featured = pickFeatured();
   renderChips();
@@ -191,7 +192,7 @@ async function openModal(id) {
   const sheet = $('.sheet', m);
   sheet.scrollTop = 0;
   try {
-    const r = await fetch(`data/p/${it.id}.json`);
+    const r = await fetch(`data/p/${it.id}.json?v=${DATA_VER}`);
     const d = await r.json();
     const ob = document.getElementById('orderBox');
     if (ob && d.order) ob.textContent = d.order.length > 92 ? d.order.slice(0, 92) + '…' : d.order;
