@@ -1,5 +1,5 @@
 """세모판 오프닝(스플래시) 화면 로컬 검수.
-- 스플래시가 뜨는지 / 1.8초쯤 뒤 스스로 닫히는지 / 터치하면 즉시 닫히는지
+- 스플래시가 뜨는지 / 약 5초 뒤 스스로 닫히는지 / 터치하면 즉시 닫히는지
 - 세션 1회 규칙(새로고침하면 안 뜸, 새 탭이면 뜸)
 - 콘솔 오류 0건
 """
@@ -35,9 +35,10 @@ with sync_playwright() as p:
     page.screenshot(path=SHOT)
     report["shot_at_ms"] = int((time.time() - t0) * 1000)
 
-    # 2) 자동으로 닫히는지
-    page.wait_for_selector("#splash", state="detached", timeout=4000)
+    # 2) 자동으로 닫히는지 (약 5초 + 페이드아웃 0.6초)
+    page.wait_for_selector("#splash", state="detached", timeout=9000)
     report["closed_by_ms"] = int((time.time() - t0) * 1000)
+    report["auto_close_within_5s_plus_fade"] = 5000 <= report["closed_by_ms"] <= 7000
     report["scroll_restored"] = page.evaluate("getComputedStyle(document.body).overflow")
 
     # 3) 세션 1회 — 새로고침하면 안 뜬다
