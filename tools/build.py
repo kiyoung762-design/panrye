@@ -108,8 +108,6 @@ def classify(case_no, name, *texts):
                "손해배상(자)", "보증금", "임대료", "건물인도", "토지인도", "공사대금")
     if any(g in (name or "") for g in GENERIC) and hb in ("build", "labor", "traffic", "estate"):
         return hb
-    if hb in ("labor", "traffic") and p in ("가단", "가합", "나", "다"):
-        return hb
     return "civil"
 
 

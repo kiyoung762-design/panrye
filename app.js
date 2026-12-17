@@ -24,7 +24,7 @@ const VGROUPS = [
 ];
 const VCLS = { 유죄: 'b-you', 무죄: 'b-mu', 인용: 'b-in', 기각: 'b-gi', 파기: 'b-pa', 각하: 'b-gak', 기타: 'b-etc' };
 
-const DATA_VER = '20261217-6';
+const DATA_VER = '20261217-7';
 const S = { all: [], view: 'feed', cat: 'all', vg: 'all', q: '', page: 1, per: 24, featured: [] };
 const $ = (s, r) => (r || document).querySelector(s);
 const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
@@ -274,9 +274,9 @@ function scoreItems(text, cat, kws, pre, neg) {
       if (!t || t.length < 2) continue;
       const nm = it.name.toLowerCase(), kp = it.key_point.toLowerCase(), kw = it.kw.toLowerCase();
       const t2 = t.length > 2 ? t.slice(0, -1) : t;
-      if (nm.includes(t) || nm.includes(t2)) s += 7;
+      if (nm.includes(t) || nm.includes(t2)) s += 12;
       if (kp.includes(t) || kp.includes(t2)) s += 4;
-      if (kw.includes(t) || kw.includes(t2)) s += 2;
+      if (kw.includes(t) || kw.includes(t2)) s += 1;
     }
     return { it, s };
   }).filter(x => x.s > 0);
