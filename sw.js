@@ -1,5 +1,7 @@
-/* 판례ON 서비스워커 — 앱 껍데기와 판례 목록은 미리, 원문 상세는 열 때 캐시 */
-const VER = 'panryeon-v2';
+/* 판례ON 서비스워커
+   - 앱 코드(HTML·CSS·JS·판례 목록): 네트워크 우선 → 항상 최신, 오프라인이면 캐시
+   - 이미지·판례 원문 상세: 캐시 우선 → 한 번 받으면 오프라인에서도 즉시 */
+const VER = 'panryeon-v3';
 const SHELL = [
   './',
   'index.html',
@@ -21,10 +23,13 @@ self.addEventListener('install', e => {
 
 self.addEventListener('activate', e => {
   e.waitUntil(
-    caches.keys().then(keys => Promise.all(keys.filter(k => k !== VER).map(k => caches.delete(k))))
+    caches.keys()
+      .then(keys => Promise.all(keys.filter(k => k !== VER).map(k => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
+
+const STALE_OK = /\/(assets\/comics\/|assets\/icons\/|data\/p\/)/;
 
 self.addEventListener('fetch', e => {
   const req = e.request;
@@ -32,43 +37,29 @@ self.addEventListener('fetch', e => {
   const url = new URL(req.url);
   if (url.origin !== location.origin) return;
 
-  // 판례 목록·HTML: 항상 새것을 먼저 확인하고, 안 되면 캐시(오프라인 대비)
-  if (url.pathname.endsWith('/data/precedents.json') || req.mode === 'navigate' || url.pathname.endsWith('/index.html')) {
+  // 이미지·판례 원문: 캐시 우선
+  if (STALE_OK.test(url.pathname)) {
     e.respondWith(
-      fetch(req).then(res => {
+      caches.match(req, { ignoreSearch: true }).then(hit => hit || fetch(req).then(res => {
         if (res && res.status === 200) {
           const copy = res.clone();
           caches.open(VER).then(c => c.put(req, copy));
         }
         return res;
-      }).catch(() => caches.match(req).then(hit => hit || caches.match('index.html')))
+      }))
     );
     return;
   }
 
-  // 판례 상세 원문: 한 번 열면 계속 오프라인에서도 보이게
-  if (url.pathname.includes('/data/p/')) {
-    e.respondWith(
-      caches.match(req).then(hit => hit || fetch(req).then(res => {
+  // 그 외(HTML·CSS·JS·판례 목록): 네트워크 우선
+  e.respondWith(
+    fetch(req).then(res => {
+      if (res && res.status === 200) {
         const copy = res.clone();
         caches.open(VER).then(c => c.put(req, copy));
-        return res;
-      }).catch(() => hit))
-    );
-    return;
-  }
-
-  // 나머지: 캐시 우선 + 뒤에서 갱신
-  e.respondWith(
-    caches.match(req).then(hit => {
-      const net = fetch(req).then(res => {
-        if (res && res.status === 200) {
-          const copy = res.clone();
-          caches.open(VER).then(c => c.put(req, copy));
-        }
-        return res;
-      }).catch(() => hit);
-      return hit || net;
-    })
+      }
+      return res;
+    }).catch(() => caches.match(req, { ignoreSearch: true })
+      .then(hit => hit || (req.mode === 'navigate' ? caches.match('index.html') : undefined)))
   );
 });
