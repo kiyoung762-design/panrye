@@ -24,7 +24,7 @@ const VGROUPS = [
 ];
 const VCLS = { 유죄: 'b-you', 무죄: 'b-mu', 인용: 'b-in', 기각: 'b-gi', 파기: 'b-pa', 각하: 'b-gak', 기타: 'b-etc' };
 
-const DATA_VER = '20261217-5';
+const DATA_VER = '20261217-6';
 const S = { all: [], view: 'feed', cat: 'all', vg: 'all', q: '', page: 1, per: 24, featured: [] };
 const $ = (s, r) => (r || document).querySelector(s);
 const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
@@ -221,7 +221,7 @@ function setView(v) {
 /* ── 변론 도우미 ──────────────────────── */
 const SCENARIO = [
   { re: /(돈|금전).*(빌려|빌려줬|빌려주|대여|차용|꿔)|갚지|안\s*갚|못\s*받|떼먹|사채|이자|보증서|보증해/, cat: 'civil',
-    pre: /(대여금|차용금|약정금|금전소비대차|대여금등)/,
+    pre: /(대여금|차용금|약정금|금전소비대차)/, neg: /(중복제소|파산|회생|주주|어음|수표)/,
     kw: ['대여금', '차용금', '약정금', '구상금', '부당이득', '보증금'] },
   { re: /공사|도급|하도급|시공|기성|공사비|공사대금|하자|보수|철거|설비|장비|자재|현장/, cat: 'build',
     pre: /(공사대금|하도급|도급|하자|지체상금)/,
@@ -230,13 +230,13 @@ const SCENARIO = [
     pre: /(임대차|보증금|건물인도|전세|권리금|소유권이전등기)/,
     kw: ['임대차', '보증금', '건물인도', '전세', '권리금', '소유권이전등기'] },
   { re: /산재|다쳤|다쳐|부상|업무상|재해|요양|장해|현장에서|떨어져|깔려|과로|직업병/, cat: 'labor',
-    pre: /(산업재해|업무상재해|재해|요양|장해|평균임금)/,
+    pre: /(산업재해|업무상재해|업무상|산재|요양|장해|평균임금|과로)/, neg: /(재해위로금|보훈|국가유공자|군인)/,
     kw: ['업무상재해', '산업재해', '재해', '장해', '요양', '평균임금'] },
   { re: /해고|임금|월급|퇴직금|야근|수당|최저임금|부당|징계|권고사직|실업급여/, cat: 'labor',
-    pre: /(해고|임금|퇴직금|근로)/,
+    pre: /(해고|임금|퇴직금|근로|징계)/, neg: /(재해위로금|보훈)/,
     kw: ['해고', '임금', '퇴직금', '근로'] },
   { re: /교통사고|접촉사고|뺑소니|음주운전|과실|차대|후미|추돌|신호위반|보험금|운전/, cat: 'traffic',
-    pre: /(교통사고|손해배상\(자\)|도주|보험금|구상금)/,
+    pre: /(교통사고|손해배상\(자\)|도주|자동차)/, neg: /(부정경쟁|영업비밀|특허)/,
     kw: ['교통사고', '손해배상(자)', '도주', '보험금', '구상금', '과실'] },
   { re: /이혼|재산분할|양육|위자료|상속|유언|유류분|친권|면접교섭|혼인|배우자|외도|가정폭력/, cat: 'family',
     pre: /(이혼|재산분할|양육|유류분|상속|친권|면접교섭)/,
@@ -251,24 +251,25 @@ const SCENARIO = [
 
 function detect(text) {
   const t = text.replace(/\s+/g, ' ');
-  let best = null, bestScore = 0, kws = [], pre = null;
+  let best = null, bestScore = 0, kws = [], pre = null, neg = null;
   for (const sc of SCENARIO) {
     const m = t.match(sc.re);
     if (m) {
       const sc2 = (m[0] || '').length + 2;
-      if (sc2 > bestScore) { bestScore = sc2; best = sc.cat; pre = sc.pre || null; }
+      if (sc2 > bestScore) { bestScore = sc2; best = sc.cat; pre = sc.pre || null; neg = sc.neg || null; }
       kws = kws.concat(sc.kw);
     }
   }
-  return { cat: best, kws, pre };
+  return { cat: best, kws, pre, neg };
 }
 
-function scoreItems(text, cat, kws, pre) {
+function scoreItems(text, cat, kws, pre, neg) {
   const tk = tokens(text).concat(kws);
   const scored = S.all.map(it => {
     let s = 0;
     if (cat && it.cat === cat) s += 9;
     if (pre && it.cat === cat && pre.test(it.name)) s += 13;
+    if (neg && neg.test(it.name)) s -= 22;
     for (const t of tk) {
       if (!t || t.length < 2) continue;
       const nm = it.name.toLowerCase(), kp = it.key_point.toLowerCase(), kw = it.kw.toLowerCase();
@@ -330,8 +331,8 @@ async function ask(text) {
   if (!q) return;
   pushMsg(esc(q), true);
   $('#chatInput').value = '';
-  const { cat, kws, pre } = detect(q);
-  const matches = scoreItems(q, cat, kws, pre);
+  const { cat, kws, pre, neg } = detect(q);
+  const matches = scoreItems(q, cat, kws, pre, neg);
 
   let t = pushTyping();
   await sleep(500);
