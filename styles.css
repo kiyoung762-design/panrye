@@ -287,7 +287,7 @@ html.splash-skip #splash{display:none}
 
 .splash-emblem{display:grid; place-items:center; animation:spPop .7s cubic-bezier(.22,.9,.28,1) both}
 .splash-emblem svg{
-  width:clamp(122px,33vw,152px); height:auto; display:block; overflow:visible;
+  width:clamp(132px,36vw,164px); height:auto; display:block; overflow:visible;
 }
 
 .splash-name{
@@ -303,8 +303,12 @@ html.splash-skip #splash{display:none}
   color:#b7c6dc; animation:spUp .6s .28s cubic-bezier(.22,.9,.28,1) both;
 }
 .splash-slogan::after{
-  content:""; display:block; width:46px; height:2px; margin:14px auto 0; border-radius:2px;
+  content:""; display:block; width:46px; height:2px; margin:15px auto 0; border-radius:2px;
   background:linear-gradient(90deg,rgba(246,199,98,0),rgba(246,199,98,.85),rgba(246,199,98,0));
+}
+.splash-tagline{
+  margin:13px 0 0; font-size:clamp(12px,3.3vw,13.5px); font-weight:500; letter-spacing:.005em;
+  color:#93a4c0; animation:spUp .6s .4s cubic-bezier(.22,.9,.28,1) both;
 }
 .splash-src{
   position:absolute; left:0; right:0; bottom:calc(env(safe-area-inset-bottom) + 26px);
@@ -318,7 +322,7 @@ html.splash-skip #splash{display:none}
 @keyframes spFade{from{opacity:0} to{opacity:1}}
 @keyframes spGlow{from{opacity:.55; transform:translate(-50%,-58%) scale(.94)} to{opacity:1; transform:translate(-50%,-58%) scale(1.04)}}
 @media (prefers-reduced-motion:reduce){
-  .splash-emblem, .splash-name, .splash-slogan, .splash-src{animation:none}
+  .splash-emblem, .splash-name, .splash-slogan, .splash-tagline, .splash-src{animation:none}
   .splash-glow{animation:none}
   .splash{transition:opacity .3s linear}
 }
