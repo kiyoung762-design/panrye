@@ -29,8 +29,11 @@ const $ = (s, r) => (r || document).querySelector(s);
 const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmtDate = (d) => {
-  const m = String(d || '').match(/(\d{4})\.\s*(\d{1,2})\.\s*(\d{1,2})/);
-  return m ? `${m[1]}. ${+m[2]}. ${+m[3]}.` : (d || '');
+  const s2 = String(d || '');
+  let m = s2.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (m) return `${m[1]}. ${+m[2]}. ${+m[3]}.`;
+  m = s2.match(/(\d{4})\.\s*(\d{1,2})\.\s*(\d{1,2})/);
+  return m ? `${m[1]}. ${+m[2]}. ${+m[3]}.` : s2;
 };
 const sceneOf = (it) => `assets/comics/scene_${SCENE[it.cat] || 'court'}.webp`;
 const badge = (it) => `<span class="badge ${VCLS[it.vgroup] || 'b-etc'}">${esc(it.verdict)}</span>`;
@@ -46,6 +49,12 @@ async function load() {
 }
 
 function pickFeatured() {
+  const marked = S.all.filter(it => it.feat);
+  if (marked.length) {
+    return ['criminal', 'civil', 'labor', 'traffic']
+      .map(c => marked.find(it => it.cat === c))
+      .filter(Boolean);
+  }
   const pref = [
     ['criminal', /사기|횡령|보이스피싱/],
     ['civil', /대여금|차용금|약정금|구상금/],
@@ -87,7 +96,7 @@ function renderChips() {
   v.innerHTML = VGROUPS.map(([k, n]) => `<button class="chip${S.vg === k ? ' on' : ''}" data-vg="${k}">${n}</button>`).join('');
 }
 function cardHTML(it) {
-  const snip = (it.summary && it.summary[1]) || it.key_point || '';
+  const snip = it.o || (it.summary && it.summary[2]) || it.key_point || '';
   return `<button class="card" data-id="${it.id}">
     <div class="head">
       <img class="thumb" src="${sceneOf(it)}" alt="" loading="lazy" decoding="async">
@@ -97,7 +106,7 @@ function cardHTML(it) {
         <p class="meta">${esc(it.court)} · ${fmtDate(it.date)} · ${esc(it.case_no)}</p>
       </div>
     </div>
-    <p class="snip">${esc(snip).replace(/^법원이 따진 것은 /, '')}</p>
+    <p class="snip">${esc(snip)}</p>
     <div class="foot"><span class="tag">🎨 만화로 보기</span><span class="tag">📄 ${esc(it.form_q)}</span></div>
   </button>`;
 }

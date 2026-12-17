@@ -103,7 +103,12 @@ def classify(case_no, name, *texts):
         return "criminal"
     if hn in ("build", "estate", "labor", "traffic", "family"):
         return hn
-    if hb in ("build", "estate", "labor", "traffic"):
+    GENERIC = ("손해배상(기)", "손해배상", "기타(금전)", "부당이득", "약정금", "구상금",
+               "채무부존재확인", "공유물분할", "추심금", "정산금", "청구이의", "매매대금",
+               "손해배상(자)", "보증금", "임대료", "건물인도", "토지인도", "공사대금")
+    if any(g in (name or "") for g in GENERIC) and hb in ("build", "labor", "traffic", "estate"):
+        return hb
+    if hb in ("labor", "traffic") and p in ("가단", "가합", "나", "다"):
         return hb
     return "civil"
 
@@ -114,6 +119,9 @@ def court_of(header):
     m = re.match(r"^(.*?)\s*(\d{4}\.\s*\d{1,2}\.\s*\d{1,2}\.)\s*(선고|자)?\s*", h)
     court = m.group(1).strip() if m else ""
     date = m.group(2).replace(" ", "") if m else ""
+    dm = re.match(r"(\d{4})\.(\d{1,2})\.(\d{1,2})", date)
+    if dm:
+        date = f"{dm.group(1)}-{int(dm.group(2)):02d}-{int(dm.group(3)):02d}"
     kind = ""
     if re.search(r"판결\s*\]?$", h):
         kind = "판결"
@@ -140,6 +148,8 @@ def verdict_of(case_no, cat, order, holding):
         return "각하"
     if "파기" in o:
         return "파기·환송"
+    if "기각" in o and re.search(r"(지급하라|인용|취소한다|이행하라)", o):
+        return "일부인용"
     if "기각" in o:
         if "상고" in o:
             return "상고기각"
@@ -159,7 +169,7 @@ def verdict_of(case_no, cat, order, holding):
 
 VGROUP = {
     "유죄": "유죄", "무죄": "무죄",
-    "인용": "인용",
+    "인용": "인용", "일부인용": "인용",
     "청구기각": "기각", "상고기각": "기각", "항소기각": "기각", "기각": "기각",
     "파기·환송": "파기",
     "각하": "각하", "기타": "기타",
@@ -268,6 +278,7 @@ def load_curated():
 
 def main():
     curated = load_curated()
+    featured = curated.pop("__featured__", []) if isinstance(curated, dict) else []
     items = []
     rich = []
     for path in sorted(glob.glob(os.path.join(RAW, "prec_*.json"))):
@@ -287,7 +298,7 @@ def main():
             court = "법원"
         order = extract_order(r.get("full"))
         verdict = verdict_of(case_no, cat, order, holding)
-        kp = key_point_of(issues)
+        kp = key_point_of(issues) or first_sentence(holding, 100)
         cid = r["seq"]
         cur = curated.get(cid) or {}
         order_short = order.split("다.")[0] + "다." if "다." in order else order
@@ -319,6 +330,8 @@ def main():
             "comic_b": cur.get("comic_b") or b,
             "src": f"https://www.law.go.kr/LSW/precInfoP.do?precSeq={cid}&viewCls=precInfoP",
             "kw": kw[:900],
+            "o": order_short,
+            "feat": 1 if cid in featured else 0,
         }
         full = {
             "id": cid,
