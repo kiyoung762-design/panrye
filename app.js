@@ -153,6 +153,131 @@ function renderRail() {
     </button>`).join('');
 }
 
+/* ── 원문 핵심문장 하이라이트 ─────────────── */
+/* 실제 판결문(판결요지·판시사항·주문)에서 결론·법리에 해당하는 구절만 골라
+   금색 굵은 글씨로 표시한다. 판례당 최대 3곳. */
+const HL_RULES = [
+  ['라고\\s*판단한\\s*사례', 11], ['라고\\s*한\\s*사례', 11], ['라고\\s*본\\s*사례', 10],
+  ['한\\s*사례', 9],
+  ['라고\\s*할\\s*것이다', 10],
+  ['여부\\s*\\((?:원칙적\\s*)?(?:적극|소극)\\)', 12],
+  ['이유가?\\s*있다', 10], ['이유가?\\s*없다', 10],
+  ['파기하고\\s*환송', 9], ['파기하고', 9],
+  ['성립하지\\s*않는다', 9], ['성립할\\s*수\\s*없다', 9], ['성립한다', 9],
+  ['인정하지\\s*아니한다', 8], ['인정되지\\s*않는다', 8],
+  ['인정하기\\s*어렵다', 8], ['인정할\\s*수\\s*없다', 8], ['인정된다', 8],
+  ['타당하지\\s*않다', 7], ['봄이\\s*상당하다', 7], ['타당하다', 7], ['보아야\\s*한다', 6],
+  ['위법하지\\s*않다', 9], ['위법하다', 9], ['적법하다', 9], ['무효이다', 9], ['무효라고', 8], ['유효하다', 8],
+  ['지급하라', 9], ['부담한다', 7], ['몰수한다', 7], ['명한다', 7], ['처한다', 7],
+  ['취소한다', 9], ['각하한다', 9], ['기각한다', 9], ['인용한다', 9], ['파기한다', 9], ['환송한다', 8],
+  ['할\\s*수\\s*없다', 5], ['하여야\\s*한다', 5]
+];
+const HL_RE = new RegExp(HL_RULES.map(r => '(' + r[0] + ')').join('|'), 'g');
+const HL_HARD = /[.!?…\n]/;
+const HL_SOFT = /[,;:()\[\]{}‘’“”"'·\/]/;
+
+function hlExpand(text, s, e, maxLen) {
+  let i = s;
+  while (i > 0 && s - i < maxLen && !HL_HARD.test(text[i - 1]) && !HL_SOFT.test(text[i - 1])) i--;
+  if (s - i >= maxLen) {
+    let j = i;
+    while (j < s && text[j] !== ' ') j++;
+    if (j < s) i = j + 1;
+  }
+  if (e - i < 14) {                    // 너무 짧으면 쉼표를 한 번 넘어 조금 넓힌다
+    let k = i;
+    while (k > 0 && s - k < 26 && !HL_HARD.test(text[k - 1])) k--;
+    if (s - k < 26) i = k;
+  }
+  if (e - i >= 26 && text[i] !== ' ') {  // 단어 중간에서 시작하면 단어 경계로
+    let j = i;
+    while (j < s && text[j] !== ' ') j++;
+    if (j < s) i = j + 1;
+  }
+  while (i < s && text[i] === ' ') i++;
+  return [i, e];
+}
+
+function hlCands(text) {
+  const out = [];
+  HL_RE.lastIndex = 0;
+  let m;
+  while ((m = HL_RE.exec(text))) {
+    if (!m[0].length) { HL_RE.lastIndex++; continue; }
+    let w = 5;
+    for (let i = 0; i < HL_RULES.length; i++) if (m[i + 1] != null) { w = HL_RULES[i][1]; break; }
+    const [s, e] = hlExpand(text, m.index, m.index + m[0].length, 56);
+    out.push({ s, e, w, rel: m.index / Math.max(1, text.length) });
+    if (out.length > 60) break;
+  }
+  return out;
+}
+
+function hlPick(text, n, weight, minRel) {
+  weight = weight == null ? 10 : weight;
+  minRel = minRel == null ? 0 : minRel;
+  const all = hlCands(text).map(c => ({ s: c.s, e: c.e, sc: c.w + c.rel * weight, rel: c.rel }));
+  const cs = all.filter(c => c.rel >= minRel).sort((a, b) => b.sc - a.sc);
+  const out = [];
+  for (const c of cs) {
+    if (out.length >= n) break;
+    if (out.some(o => !(c.e + 40 < o.s || c.s > o.e + 40))) continue;
+    out.push(c);
+  }
+  return out.sort((a, b) => a.s - b.s);
+}
+
+/* 주문은 첫 문장(첫 번째 판결 결론)을 통째로 */
+function hlOrderSpans(text) {
+  const t = String(text || '').replace(/^\s*\d+\.\s*/, '');
+  const first = t.split(/(?<=[가-힣\)\]”’"']\.)\s+/)[0].replace(/\.$/, '');
+  const at = text.indexOf(first);
+  if (at >= 0 && first.length >= 6 && first.length <= 82) return [{ s: at, e: at + first.length }];
+  const cs = hlCands(text);
+  return cs.length ? [{ s: cs[0].s, e: cs[0].e }] : [];
+}
+
+function hlSpans(d) {
+  const sp = { holding: [], issues: [], order: [] };
+  const key = (t) => String(t).replace(/\s/g, '').slice(-22);
+  const used = [];
+  sp.order = hlOrderSpans(d.order || '');
+  used.push(...sp.order.map(x => key((d.order || '').slice(x.s, x.e))));
+  /* 판결요지는 앞머리가 "~한 사안이다" 같은 사실관계 설명이라, 두 번째 강조는 뒤쪽 판단부에서만 */
+  sp.holding = hlPick(d.holding || '', 2, 10, String(d.holding || '').length > 400 ? 0.35 : 0);
+  used.push(...sp.holding.map(x => key((d.holding || '').slice(x.s, x.e))));
+  if (sp.holding.length + sp.order.length < 3) {
+    const iss = hlPick(d.issues || '', 1);
+    const fresh = iss.filter(x => {
+      const k = key((d.issues || '').slice(x.s, x.e));
+      return !used.some(u => u === k || (u.length > 12 && k.length > 12 && (u.endsWith(k.slice(-14)) || k.endsWith(u.slice(-14)))));
+    });
+    sp.issues = fresh.slice(0, 1);
+  }
+  return sp;
+}
+
+function hlMark(text, spans) {
+  let out = '', i = 0;
+  for (const x of spans.slice().sort((a, b) => a.s - b.s)) {
+    if (x.s < i || x.e <= x.s) continue;
+    out += esc(text.slice(i, x.s)) + '<strong class="hl">' + esc(text.slice(x.s, x.e)) + '</strong>';
+    i = x.e;
+  }
+  return out + esc(text.slice(i));
+}
+
+function rawHTML(d) {
+  const sp = hlSpans(d);
+  const part = (label, text, spans) => {
+    if (!text) return '';
+    return `<div class="rsec"><b class="rl">【${label}】</b><p class="rp">${hlMark(text, spans)}</p></div>`;
+  };
+  return part('판결요지', d.holding || '', sp.holding) +
+    part('판시사항', d.issues || '', sp.issues) +
+    part('주문', d.order || '', sp.order);
+}
+
 /* ── 모달 ─────────────────────────────── */
 async function openModal(id) {
   const it = S.all.find(x => x.id === id);
@@ -189,6 +314,7 @@ async function openModal(id) {
       <div class="blk"><h3>⚖️ 핵심 쟁점</h3><p class="kp">${esc(it.key_point)}</p></div>
 
       <div class="blk"><h3>📄 실제 판결요지 <em>국가법령정보센터 원문</em></h3>
+        <p class="rawhint">✍️ <b>금색 굵은 글씨</b>가 이 사건의 핵심 판단 부분입니다</p>
         <div class="raw" id="rawBox">불러오는 중…</div>
       </div>
 
@@ -211,9 +337,13 @@ async function openModal(id) {
     if (ob && d.order) ob.textContent = d.order.length > 92 ? d.order.slice(0, 92) + '…' : d.order;
     const rb = document.getElementById('rawBox');
     if (rb) {
-      rb.textContent = `【판결요지】\n${d.holding || ''}` +
-        (d.issues ? `\n\n【판시사항】\n${d.issues}` : '') +
-        (d.order ? `\n\n【주문】\n${d.order}` : '');
+      rb.innerHTML = rawHTML(d);
+      // 핵심 문장이 접힌 영역 밖에 있으면 그 문장이 바로 보이도록 스크롤
+      const first = $('strong.hl', rb);
+      if (first) {
+        const top = first.offsetTop - rb.offsetTop;
+        if (top > rb.clientHeight - 46) rb.scrollTop = top - 14;
+      }
     }
   } catch (e) {
     const rb = document.getElementById('rawBox');
@@ -315,6 +445,67 @@ function sentences(text, n, pref) {
     if (!pick.includes(p)) pick.push(p);
   }
   return pick.slice(0, n);
+}
+
+/* ── 준비서류: 말씀하신 "없는 서류"는 대체 증거로 ─────────── */
+/* 의뢰인이 "차용증이 없다"처럼 이미 없는 자료를 말하면, 그 서류를 준비물로 다시
+   띄우지 않고 같은 사실을 증명할 수 있는 다른 증거로 바꿔 안내한다. */
+const DOC_ALT = [
+  ['차용증', [
+    '계좌이체 내역서(입금 확인증)',
+    '카카오톡·문자 대화 내역 — 「언제 갚겠다」 등 채무 인정 문구',
+    '통화 녹음 내역(채무를 인정하는 발언)',
+    '내용증명 발송 기록(최고 증거)'
+  ]],
+  ['각서', [
+    '채무를 인정하는 문자·카톡 대화',
+    '계좌이체 내역서(입금 확인증)',
+    '통화 녹음 내역'
+  ]],
+  ['계약서', [
+    '견적서·발주 내역',
+    '세금계산서·계좌이체 내역',
+    '카톡·문자 작업 지시/합의 내역',
+    '현장 사진·납품 기록'
+  ]],
+  ['영수증', ['계좌이체·카드 승인 내역', '거래명세서·거래처 장부', '카톡·문자 주문 내역']],
+  ['진단서', ['진료비 영수증·진료기록 사본', '병원 진료확인서', '사고 현장 사진·목격자 진술']],
+  ['내용증명', ['등기우편 접수증', '발송 사실을 알 수 있는 문자·카톡 내역', '통화 녹음 내역']],
+  ['녹음', ['카카오톡·문자 대화 내역', '주변 목격자 연락처', 'CCTV·블랙박스 영상 확보 요청']],
+  ['사진', ['CCTV·블랙박스 영상', '목격자 연락처·진술', '현장 임장 기록·시정 요구 문서']],
+  ['통장', ['거래 은행 발급 거래내역서', '모바일뱅킹·ATM 이체 확인 캡처', '상대방의 채무 인정 문자']],
+  ['목격자', ['CCTV·블랙박스 영상', '현장 사진', '주변 상가·관리사무소 협조 요청 기록']],
+  ['증거', ['상대방과의 통화·문자·카톡 기록 전부', '목격자·지인의 연락처와 진술', '계좌이체·카드 사용 내역(시간·장소 확인)', '상대방이 한 말·행동을 적어 둔 메모나 녹취']]
+];
+const MISS_RE = DOC_ALT.map(([doc]) => [doc, doc === '증거'
+  ? /(?:증거|증빙|자료|서류)\s*(?:가|이|은|는|도)?\s*(?:없|안\s*있)/
+  : new RegExp(doc + '\\s*(?:이|가|은|는|도|을|를)?\\s*(?:없|안\\s*있|못\\s*(?:받|구|챙|쓰|작성|남)|분실|잃어|빠져|안\\s*(?:받|썼))')]);
+
+function missingDocs(text) {
+  const t = String(text || '');
+  const out = [];
+  for (const [doc, re] of MISS_RE) if (re.test(t) && !out.includes(doc)) out.push(doc);
+  return out;
+}
+
+function evPlan(text, cat, top) {
+  const base = ((cat && EV[cat]) ? EV[cat] : (top.evidence || [])).slice();
+  const miss = missingDocs(text);
+  if (!miss.length) return { base, miss, alt: [] };
+  const keep = [];
+  for (const item of base) {
+    const segs = item.split('·').map(s => s.trim()).filter(Boolean);
+    const hit = segs.some(s => miss.some(d => s.includes(d)));
+    if (!hit) { keep.push(item); continue; }
+    const rest = segs.filter(s => !miss.some(d => s.includes(d)) && s.length >= 4);
+    if (rest.length) keep.push(rest.join('·'));   // 「차용증·계약서 원본」에서 계약서 원본만 남김
+  }
+  const alt = [];
+  for (const d of miss) {
+    const row = DOC_ALT.find(r => r[0] === d);
+    if (row) for (const a of row[1]) if (!alt.includes(a)) alt.push(a);
+  }
+  return { base: keep, miss, alt };
 }
 
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
@@ -419,11 +610,17 @@ async function ask(text) {
 
   // ④ 증거 & 서식
   t = pushTyping(); await sleep(550); t.remove();
-  const evList = (cat && EV[cat]) ? EV[cat] : (top.evidence || []);
+  const evp = evPlan(q, cat, top);
   const formQ = (cat && cat !== top.cat && FORM[cat]) ? FORM[cat] : top.form_q;
-  const ev = evList.map(e => `<li>${esc(e)}</li>`).join('');
+  const ev = evp.base.map(e => `<li>${esc(e)}</li>`).join('');
+  const alt = evp.alt.map(e => `<li>${esc(e)}</li>`).join('');
+  const missLine = evp.miss.length
+    ? `<p class="missnote">✅ <b>${esc(evp.miss.join('·'))}</b>이(가) 없어도 괜찮습니다. 아래처럼 같은 사실을 증명하는 자료로 대신하세요 — 오히려 결정적인 증거가 되는 경우가 많습니다.</p>
+    <p class="altcap">🔁 대체 증거</p><ul class="altlist">${alt}</ul>
+    ${ev ? `<p class="altcap">➕ 그 밖에 함께 챙길 것</p><ul>${ev}</ul>` : ''}`
+    : `<ul>${ev || '<li>계약서·대화 내역·이체 내역 등 기본 자료</li>'}</ul>`;
   pushMsg(`<h4>③ 지금 챙겨야 할 증거 &amp; 바로 쓸 서식</h4>
-    <ul>${ev || '<li>계약서·대화 내역·이체 내역 등 기본 자료</li>'}</ul>
+    ${missLine}
     <p style="margin-top:8px">증거는 <b>시간순</b>으로 정리하고, 원본은 보관하면서 사본을 제출하세요.</p>
     <a class="btn gold" style="margin-top:10px" href="${DOCUHUB + encodeURIComponent(formQ)}" target="_blank" rel="noopener">📝 서식왕에서 「${esc(formQ)}」 찾기</a>
     <button class="btn ghost" style="margin-top:8px" data-id="${top.id}">📄 「${esc(top.case_no)}」 판례 원문·만화로 보기</button>`);
