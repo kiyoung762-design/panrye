@@ -24,7 +24,7 @@ const VGROUPS = [
 ];
 const VCLS = { 유죄: 'b-you', 무죄: 'b-mu', 인용: 'b-in', 기각: 'b-gi', 파기: 'b-pa', 각하: 'b-gak', 기타: 'b-etc' };
 
-const DATA_VER = '20261217-7';
+const DATA_VER = '20261217-8';
 const S = { all: [], view: 'feed', cat: 'all', vg: 'all', q: '', page: 1, per: 24, featured: [] };
 const $ = (s, r) => (r || document).querySelector(s);
 const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
@@ -286,8 +286,8 @@ function scoreItems(text, cat, kws, pre, neg) {
 
 const MARK_POS = /(인정된다|성립한다|해당한다|타당하다|위법하다|무효|책임이 있다|지급하여야|받아들일 수 없다|받아들이기 어렵다|파기|기각|취소|인용|유죄|무죄|보장|구제)/;
 function sentences(text, n, pref) {
-  const parts = String(text || '').split(/(?<=[.다])\s+/).map(s => s.trim())
-    .filter(s => s.length >= 22 && s.length <= 118);
+  const parts = String(text || '').split(/(?<=[.?!])\s+/).map(s => s.trim())
+    .filter(s => s.length >= 26 && s.length <= 118);
   const pick = [];
   for (const p of parts) {
     if (pref && pref.test(p)) pick.push(p);
