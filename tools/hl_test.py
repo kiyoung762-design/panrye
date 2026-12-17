@@ -59,6 +59,18 @@ elif mode == 'frags':
             print('%s\t%d\t%s' % (i, len(t), t))
             n += 1
     print('#total', n, file=sys.stderr)
+elif mode == 'zero':
+    z = [i for i, r in res.items() if not r['spans']['holding'] and not r['spans']['issues']]
+    print('zero', len(z))
+    for i in z[:15]:
+        d = DATA[i]
+        print(' ', i, 'h', len(d['holding']), 'i', len(d['issues']), (d['holding'] or d['issues'])[:60])
+elif mode == 'of':
+    for i in sys.argv[2:]:
+        print('==' , i)
+        for m in re.finditer(r'<strong class="hl">(.*?)</strong>', res[i]['html']):
+            print('  ★', m.group(1))
+        print('  [holding]', (DATA[i]['holding'] or '(없음)')[:80])
 elif mode == 'lens':
     L = []
     for i, r in res.items():

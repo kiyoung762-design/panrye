@@ -3,8 +3,9 @@
 
 const DOCUHUB = 'https://kiyoung762-design.github.io/docuhub/?q=';
 const SCENE = {
-  criminal: 'court', admin: 'court', family: 'court',
-  civil: 'money', build: 'money', estate: 'money',
+  criminal: 'court', admin: 'court', family: 'court', medical: 'court', defamation: 'court',
+  civil: 'money', build: 'money', estate: 'money', insurance: 'money', neighbor: 'money',
+  housing: 'money', resale: 'money',
   labor: 'work', traffic: 'traffic'
 };
 const CATS = [
@@ -16,6 +17,12 @@ const CATS = [
   ['labor', '산재·노동', '👷'],
   ['traffic', '교통사고', '🚗'],
   ['family', '가사·이혼·상속', '👪'],
+  ['medical', '의료사고', '🏥'],
+  ['defamation', '명예훼손·악플', '💬'],
+  ['insurance', '보험금 분쟁', '🛡️'],
+  ['neighbor', '이웃·누수·층간소음', '💧'],
+  ['housing', '지주택·분양', '🏢'],
+  ['resale', '중고거래·환불', '🛍️'],
   ['admin', '행정·기타', '🏛️']
 ];
 const VGROUPS = [
@@ -24,7 +31,7 @@ const VGROUPS = [
 ];
 const VCLS = { 유죄: 'b-you', 무죄: 'b-mu', 인용: 'b-in', 기각: 'b-gi', 파기: 'b-pa', 각하: 'b-gak', 기타: 'b-etc' };
 
-const DATA_VER = '20261217-12';
+const DATA_VER = '20261218-01';
 const EV = {
   criminal: ['진단서·상해 사진', '카카오톡·문자 대화 내역', '목격자 진술·연락처', '수사기관 접수·사건번호'],
   civil: ['차용증·계약서 원본', '계좌이체 내역(거래명세)', '독촉 문자·내용증명', '보증인·증인 연락처'],
@@ -33,13 +40,50 @@ const EV = {
   labor: ['근로계약서·급여명세서', '출퇴근·업무 지시 기록', '재해 경위서·진단서', '동료 진술·산재 신청서'],
   traffic: ['교통사고 사실확인원', '블랙박스·CCTV 영상', '진단서·치료비 영수증', '보험사 접수번호·과실비율 심의'],
   family: ['혼인관계증명서·가족관계증명서', '재산 목록·계좌 내역', '양육·교섭 관련 기록', '상담·폭력 신고 기록'],
+  medical: ['진료기록부 사본(초진·경과·간호기록)', '수술·시술 동의서', 'CT·MRI 등 영상 CD',
+            '진료비 세부내역서', '의료분쟁조정중재원 감정 안내'],
+  defamation: ['문제된 게시글·댓글 캡처(주소·작성 시각)', '카카오톡·문자 원본(삭제 금지)',
+               '조회수·공유 등 전파 범위 자료', '삭제·반박 요청 내역', '정신과 진료·상담 기록(위자료)'],
+  insurance: ['보험증권·약관 원본', '보험사 청구 접수번호·진행 내역', '진단서·입퇴원 확인서',
+              '보험사 부지급(거절) 통지서', '보험설계사 설명·상담 기록'],
+  neighbor: ['누수·소음 사진과 발생 일시 기록', '관리사무소·입주자대표 회의 기록', '수리 견적서·영수증',
+             '층간소음 측정 앱 기록', '반려견 목줄·입마개 등 관리 자료'],
+  housing: ['조합가입계약서·안심보장증서', '분담금 납입 영수증·계좌이체 내역', '모집 홍보물·설명회 자료',
+            '조합총회 결의서·통지문', '분양계약서·해제 통보 내용증명'],
+  resale: ['판매글·거래 대화 캡처', '입금·송금 내역(계좌이체)', '물품·하자 부위 사진',
+           '반품·환불 요구 내역', '택배 송장·수령 확인'],
   admin: ['처분서 원본·송달 확인', '처분 사유 설명서', '행정심판·이의신청 접수증', '관련 고시·조례 사본']
 };
 const FORM = {
   criminal: '고소장', civil: '지급명령신청서', build: '공사대금 청구서',
   estate: '임대차보증금 반환 청구서', labor: '산업재해보험 청구서',
-  traffic: '교통사고 사실확인원', family: '이혼소장', admin: '행정심판청구서'
+  traffic: '교통사고 사실확인원', family: '이혼소장',
+  medical: '진료기록', defamation: '고소장', insurance: '보험금 청구서',
+  neighbor: '손해배상 청구서', housing: '분담금 반환 청구서', resale: '물품대금 청구서',
+  admin: '행정심판청구서'
 };
+
+/* 질문 주제별 증거 목록 (분야 기본 목록보다 우선) */
+const EV_TOPIC = [
+  [/협박|공갈|강요|갈취|돈\s*뜯|해코지/, ['협박 문자·카톡 원본(삭제 금지)', '통화 녹음 파일',
+    '112 신고·접수증', '고소장(서식왕에서 작성)', '목격자·주변인 진술']],
+  [/사칭|보이스피싱|피싱|명의도용/, ['상대가 보낸 문자·카톡·통화 기록', '송금·이체 내역(상대 계좌번호)',
+    '112·금융감독원 신고 접수증', '발신번호·계좌 명의 확인 자료', '해당 기관 대표번호로 한 확인 통화 기록']],
+  [/명예훼손|모욕|악플|댓글|게시글|비방/, ['문제된 게시글·댓글 캡처(주소·작성 시각)', '카카오톡·문자 원본(삭제 금지)',
+    '조회수·공유 등 전파 범위 자료', '삭제·반박 요청 내역', '정신과 진료·상담 기록(위자료)']],
+  [/보험금|보험사|고지의무|면책|약관/, ['보험증권·약관 원본', '보험사 청구 접수번호·진행 내역',
+    '진단서·입퇴원 확인서', '보험사 부지급(거절) 통지서', '보험설계사 설명·상담 기록']],
+  [/누수|층간소음|윗집|아래집|곰팡이|반려견|개에게\s*물/, ['누수·소음 사진과 발생 일시 기록',
+    '관리사무소·입주자대표 회의 기록', '수리 견적서·영수증', '층간소음 측정 앱 기록',
+    '반려견 목줄·입마개 등 관리 자료']],
+  [/지역주택조합|지주택|분담금|조합원|안심보장증서|분양/, ['조합가입계약서·안심보장증서',
+    '분담금 납입 영수증·계좌이체 내역', '모집 홍보물·설명회 자료', '조합총회 결의서·통지문',
+    '분양계약서·해제 통보 내용증명']],
+  [/중고|당근|환불|반품|청약철회|물품대금|택배|쇼핑몰|인터넷\s*구매/, ['판매글·거래 대화 캡처',
+    '입금·송금 내역(계좌이체)', '물품·하자 부위 사진', '반품·환불 요구 내역', '택배 송장·수령 확인']],
+  [/병원|수술|진료|의사|마취|오진|의료사고|부작용|치료/, ['진료기록부 사본(초진·경과·간호기록)',
+    '수술·시술 동의서', 'CT·MRI 등 영상 CD', '진료비 세부내역서', '의료분쟁조정중재원 감정 안내']]
+];
 
 const S = { all: [], view: 'feed', cat: 'all', vg: 'all', q: '', page: 1, per: 24, featured: [] };
 const $ = (s, r) => (r || document).querySelector(s);
@@ -157,20 +201,24 @@ function renderRail() {
 /* 실제 판결문(판결요지·판시사항·주문)에서 결론·법리에 해당하는 구절만 골라
    금색 굵은 글씨로 표시한다. 판례당 최대 3곳. */
 const HL_RULES = [
-  ['라고\\s*판단한\\s*사례', 11], ['라고\\s*한\\s*사례', 11], ['라고\\s*본\\s*사례', 10],
-  ['한\\s*사례', 9],
-  ['라고\\s*할\\s*것이다', 10],
+  // 실질적인 판단 이유 · 법리 문장 (이게 핵심)
+  ['기망(?:하였|한\\s*것으로|행위)', 14],
+  ['주의의무(?:를)?\\s*(?:위반|게을리|다하지)', 14],
+  ['(?:고지|통지)의무(?:가|를)?\\s*(?:있다|부담|위반)', 13],
+  ['(?:손해배상)?책임이\\s*(?:인정|성립)|책임을\\s*(?:부담|면할\\s*수\\s*없다)', 13],
+  ['과실이\\s*(?:인정|있다)|과실을\\s*인정', 12],
+  ['위법성을\\s*(?:인정|조각)|위법하다|위법하지\\s*않다', 12],
+  ['봄이\\s*(?:타당|상당)하다|보는\\s*것이\\s*타당|판단함이\\s*타당', 12],
+  ['라고\\s*할\\s*것이다|라고\\s*판단된다', 11],
+  ['라고\\s*(?:본|한|판단한)\\s*사례', 11], ['한\\s*사례', 9],
   ['여부\\s*\\((?:원칙적\\s*)?(?:적극|소극)\\)', 12],
-  ['이유가?\\s*있다', 10], ['이유가?\\s*없다', 10],
-  ['파기하고\\s*환송', 9], ['파기하고', 9],
-  ['성립하지\\s*않는다', 9], ['성립할\\s*수\\s*없다', 9], ['성립한다', 9],
-  ['인정하지\\s*아니한다', 8], ['인정되지\\s*않는다', 8],
-  ['인정하기\\s*어렵다', 8], ['인정할\\s*수\\s*없다', 8], ['인정된다', 8],
-  ['타당하지\\s*않다', 7], ['봄이\\s*상당하다', 7], ['타당하다', 7], ['보아야\\s*한다', 6],
-  ['위법하지\\s*않다', 9], ['위법하다', 9], ['적법하다', 9], ['무효이다', 9], ['무효라고', 8], ['유효하다', 8],
-  ['지급하라', 9], ['부담한다', 7], ['몰수한다', 7], ['명한다', 7], ['처한다', 7],
-  ['취소한다', 9], ['각하한다', 9], ['기각한다', 9], ['인용한다', 9], ['파기한다', 9], ['환송한다', 8],
-  ['할\\s*수\\s*없다', 5], ['하여야\\s*한다', 5]
+  ['이유가?\\s*있다', 11], ['이유가?\\s*없다', 11],
+  ['성립하지\\s*않는다', 11], ['성립할\\s*수\\s*없다', 11], ['성립한다', 11],
+  ['인정하지\\s*아니한다', 10], ['인정되지\\s*않는다', 10],
+  ['인정하기\\s*어렵다', 10], ['인정할\\s*수\\s*없다', 10], ['인정된다', 10],
+  ['타당하지\\s*않다', 9], ['봄이\\s*상당하다', 9], ['타당하다', 9], ['보아야\\s*한다', 8],
+  ['무효이다', 9], ['무효라고', 9], ['유효하다', 9], ['적법하다', 9],
+  ['할\\s*수\\s*없다', 6], ['하여야\\s*한다', 6]
 ];
 const HL_RE = new RegExp(HL_RULES.map(r => '(' + r[0] + ')').join('|'), 'g');
 const HL_HARD = /[.!?…\n]/;
@@ -195,6 +243,10 @@ function hlExpand(text, s, e, maxLen) {
     if (j < s) i = j + 1;
   }
   while (i < s && text[i] === ' ') i++;
+  // 강조가 단어 중간에서 끊기지 않게 그 단어 끝까지
+  while (e < text.length && e - s < 22 && /[가-힣]/.test(text[e])) e++;
+  // 끝에 홀로 남은 조사는 떼어낸다 (…기망하였다는 → …기망하였다)
+  if (e - i >= 8 && /[는은이가을를의에]/.test(text[e - 1]) && /[가-힣]/.test(text[e - 2] || '')) e--;
   return [i, e];
 }
 
@@ -227,30 +279,19 @@ function hlPick(text, n, weight, minRel) {
   return out.sort((a, b) => a.s - b.s);
 }
 
-/* 주문은 첫 문장(첫 번째 판결 결론)을 통째로 */
-function hlOrderSpans(text) {
-  const t = String(text || '').replace(/^\s*\d+\.\s*/, '');
-  const first = t.split(/(?<=[가-힣\)\]”’"']\.)\s+/)[0].replace(/\.$/, '');
-  const at = text.indexOf(first);
-  if (at >= 0 && first.length >= 6 && first.length <= 82) return [{ s: at, e: at + first.length }];
-  const cs = hlCands(text);
-  return cs.length ? [{ s: cs[0].s, e: cs[0].e }] : [];
-}
-
 function hlSpans(d) {
-  const sp = { holding: [], issues: [], order: [] };
-  const key = (t) => String(t).replace(/\s/g, '').slice(-22);
-  const used = [];
-  sp.order = hlOrderSpans(d.order || '');
-  used.push(...sp.order.map(x => key((d.order || '').slice(x.s, x.e))));
-  /* 판결요지는 앞머리가 "~한 사안이다" 같은 사실관계 설명이라, 두 번째 강조는 뒤쪽 판단부에서만 */
-  sp.holding = hlPick(d.holding || '', 2, 10, String(d.holding || '').length > 400 ? 0.35 : 0);
-  used.push(...sp.holding.map(x => key((d.holding || '').slice(x.s, x.e))));
-  if (sp.holding.length + sp.order.length < 3) {
-    const iss = hlPick(d.issues || '', 1);
-    const fresh = iss.filter(x => {
-      const k = key((d.issues || '').slice(x.s, x.e));
-      return !used.some(u => u === k || (u.length > 12 && k.length > 12 && (u.endsWith(k.slice(-14)) || k.endsWith(u.slice(-14)))));
+  /* 주문(피고인을 벌금 …에 처한다 / 상고를 기각한다)은 위 '법원의 결론' 박스에 이미 있으므로
+     원문 볼드에서는 뺀다. 판결요지·판시사항에서 '왜 그렇게 판단했는지' 문장만 1~2곳. */
+  const sp = { holding: [], issues: [] };
+  const key = (t) => String(t).replace(/\s/g, '').slice(-24);
+  const holding = String(d.holding || '');
+  const issues = String(d.issues || '');
+  sp.holding = hlPick(holding, 2, 12, holding.length > 400 ? 0.3 : 0);
+  if (sp.holding.length < 2 && issues && key(issues) !== key(holding)) {
+    const used = sp.holding.map(x => key(holding.slice(x.s, x.e)));
+    const fresh = hlPick(issues, 1, 12).filter(x => {
+      const k = key(issues.slice(x.s, x.e));
+      return !used.some(u => k.endsWith(u.slice(-16)) || u.endsWith(k.slice(-16)));
     });
     sp.issues = fresh.slice(0, 1);
   }
@@ -275,7 +316,7 @@ function rawHTML(d) {
   };
   return part('판결요지', d.holding || '', sp.holding) +
     part('판시사항', d.issues || '', sp.issues) +
-    part('주문', d.order || '', sp.order);
+    part('주문', d.order || '', []);
 }
 
 /* ── 모달 ─────────────────────────────── */
@@ -366,7 +407,7 @@ function setView(v) {
 
 /* ── 변론 도우미 ──────────────────────── */
 const SCENARIO = [
-  { re: /(돈|금전).*(빌려|빌려줬|빌려주|대여|차용|꿔)|갚지|안\s*갚|못\s*받|떼먹|사채|이자|보증서|보증해/, cat: 'civil',
+  { re: /(돈|금전).*(빌려|빌려줬|빌려주|대여|차용|꿔)|갚지|안\s*갚|떼먹|사채|이자|보증서|보증해/, cat: 'civil',
     pre: /(대여금|차용금|약정금|금전소비대차)/, neg: /(중복제소|파산|회생|주주|어음|수표)/,
     kw: ['대여금', '차용금', '약정금', '구상금', '부당이득', '보증금'] },
   { re: /공사|도급|하도급|시공|기성|공사비|공사대금|하자|보수|철거|설비|장비|자재|현장/, cat: 'build',
@@ -390,6 +431,29 @@ const SCENARIO = [
   { re: /사기|고소|횡령|배임|폭행|협박|명예훼손|모욕|성추행|성폭력|절도|보이스피싱|도박|마약|스토킹|무고|사문서/, cat: 'criminal',
     pre: /(사기|횡령|배임|폭행|명예훼손|모욕|성폭력|유사수신|음주운전)/,
     kw: ['사기', '횡령', '배임', '폭행', '명예훼손', '성폭력', '유사수신'] },
+  { force: /병원|수술|마취|오진|의료사고|분만|입원/, re: /병원|수술|진료|의사|마취|오진|의료사고|부작용|수술대|분만|치료\s*(과실|중)/, cat: 'medical',
+    pre: /(손해배상\(의\)|의료법위반|업무상과실치상|업무상과실치사)/,
+    kw: ['손해배상(의)', '의료법위반', '업무상과실치상', '업무상과실치사', '설명의무', '진료'] },
+  { force: /명예훼손|모욕|악플|비방|허위사실/, re: /명예훼손|모욕|악플|댓글|게시글|비방|허위사실|카페에\s*올|인터넷에\s*올/, cat: 'defamation',
+    pre: /(명예훼손|모욕|정보통신망)/,
+    kw: ['명예훼손', '모욕', '정보통신망', '공연성', '비방'] },
+  { force: /보험금|보험사|고지의무|면책|상해보험|실손/, re: /보험금|보험사|고지의무|면책|약관|상해보험|질병보험|실손/, cat: 'insurance',
+    pre: /(보험금|보험)/, kw: ['보험금', '고지의무', '약관', '면책', '상해보험'] },
+  { force: /누수|층간소음|윗집|아래집|반려견|개에게\s*물|곰팡이/, re: /누수|층간소음|윗집|아래집|곰팡이|반려견|개에게\s*물|개한테\s*물|소음/, cat: 'neighbor',
+    pre: /(손해배상\(기\)|누수|층간소음|공작물)/,
+    kw: ['누수', '층간소음', '공작물', '점유자', '소음'] },
+  { force: /지역주택조합|지주택|분담금|안심보장증서/, re: /지역주택조합|지주택|분담금|조합원|안심보장증서|분양\s*(계약|대금|해제)/, cat: 'housing',
+    pre: /(지역주택조합|분담금|분양|조합원)/,
+    kw: ['지역주택조합', '분담금', '분양대금', '조합원', '안심보장증서'] },
+  { force: /중고|당근|환불|반품|청약철회|쇼핑몰|택배/, re: /중고|당근|환불|반품|청약철회|물품대금|택배|쇼핑몰/, cat: 'resale',
+    pre: /(물품대금|매매대금|청약철회|환불|하자)/,
+    kw: ['물품대금', '매매대금', '청약철회', '환불', '하자담보'] },
+  { re: /협박|공갈|강요|갈취|돈\s*뜯/, cat: 'criminal',
+    pre: /(협박|공갈|강요)/, neg: /(성폭력|촬영물)/,
+    kw: ['협박', '공갈', '강요', '특수협박', '공갈미수'] },
+  { re: /사칭|보이스피싱|피싱|명의도용/, cat: 'criminal',
+    pre: /(사칭|사기|전기통신금융사기)/,
+    kw: ['사칭', '사기', '전기통신금융사기', '공무원자격사칭'] },
   { re: /영업정지|과징금|세금|과세|국세|지방세|면허|행정|처분|구제|인허가|벌금|취소/, cat: 'admin',
     pre: /(처분|부과|과징금|영업정지|허가|취소|징수)/,
     kw: ['처분', '부과', '과징금', '영업정지', '허가', '조세', '취소'] }
@@ -398,13 +462,19 @@ const SCENARIO = [
 function detect(text) {
   const t = text.replace(/\s+/g, ' ');
   let best = null, bestScore = 0, kws = [], pre = null, neg = null;
+  const hit = [];
   for (const sc of SCENARIO) {
-    const m = t.match(sc.re);
-    if (m) {
-      const sc2 = (m[0] || '').length + 2;
+    const ms = t.match(new RegExp(sc.re.source, 'g'));
+    if (ms) {
+      hit.push(sc);
+      const sc2 = ms.length * 3 + (ms[0] || '').length;
       if (sc2 > bestScore) { bestScore = sc2; best = sc.cat; pre = sc.pre || null; neg = sc.neg || null; }
       kws = kws.concat(sc.kw);
     }
+  }
+  // '중고거래', '누수', '지역주택조합'처럼 분야를 확정하는 말이 있으면 그 분야로
+  for (const sc of hit) {
+    if (sc.force) { best = sc.cat; pre = sc.pre || null; neg = sc.neg || null; break; }
   }
   return { cat: best, kws, pre, neg };
 }
@@ -416,6 +486,7 @@ function scoreItems(text, cat, kws, pre, neg) {
     if (cat && it.cat === cat) s += 9;
     if (pre && it.cat === cat && pre.test(it.name)) s += 13;
     if (neg && neg.test(it.name)) s -= 22;
+    else if (neg && neg.test(it.key_point || '')) s -= 12;   // 이름은 맞지만 쟁점이 다른 판례
     for (const t of tk) {
       if (!t || t.length < 2) continue;
       const nm = it.name.toLowerCase(), kp = it.key_point.toLowerCase(), kw = it.kw.toLowerCase();
@@ -489,7 +560,8 @@ function missingDocs(text) {
 }
 
 function evPlan(text, cat, top) {
-  const base = ((cat && EV[cat]) ? EV[cat] : (top.evidence || [])).slice();
+  const topic = EV_TOPIC.find(([re]) => re.test(String(text || '')));
+  const base = (topic ? topic[1] : ((cat && EV[cat]) ? EV[cat] : (top.evidence || []))).slice();
   const miss = missingDocs(text);
   if (!miss.length) return { base, miss, alt: [] };
   const keep = [];

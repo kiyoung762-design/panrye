@@ -50,6 +50,18 @@ PLAN = [
     ("admin", "행정·기타", ["영업정지", "과징금", "허가취소", "부과처분취소",
                           "조세", "정보공개", "개발행위", "면허취소", "취소소송",
                           "국가배상"]),
+    ("medical", "의료사고", ["의료사고", "진료과실", "설명의무", "손해배상(의)", "의료분쟁",
+                          "오진", "수술상 과실", "마취", "의료법 위반", "진료"]),
+    ("defamation", "명예훼손·악플", ["명예훼손", "모욕", "정보통신망법", "공연성", "악플",
+                                "사이버 명예훼손", "허위사실 적시"]),
+    ("insurance", "보험금 분쟁", ["보험금", "보험계약", "고지의무", "면책", "상해보험",
+                                "질병보험", "보험금청구", "보험자"]),
+    ("neighbor", "이웃·누수·층간소음", ["누수", "층간소음", "반려견", "개 물림", "점유자 책임",
+                                  "공작물 책임", "소음", "건물 소유자 손해배상"]),
+    ("housing", "지주택·분양", ["지역주택조합", "안심보장증서", "조합가입", "분담금",
+                              "분양계약 해제", "지역주택조합 분담금", "분양대금 반환"]),
+    ("resale", "중고거래·환불", ["물품대금", "전자상거래", "청약철회", "환불", "하자담보",
+                              "중고거래", "매매대금", "계약해제"]),
 ]
 
 
@@ -118,9 +130,11 @@ def search(query, pg=1, outmax=90):
     return [v for v in out.values() if v["title"]]
 
 
-def cmd_search():
+def cmd_search(only=None):
     index = {}
     for key, name, queries in PLAN:
+        if only and key not in only:
+            continue
         found = {}
         for q in queries:
             try:
@@ -215,7 +229,7 @@ def cmd_detail(budget=120, target_file="targets.json"):
 if __name__ == "__main__":
     cmd = sys.argv[1] if len(sys.argv) > 1 else "search"
     if cmd == "search":
-        cmd_search()
+        cmd_search(set(sys.argv[2].split(",")) if len(sys.argv) > 2 else None)
     elif cmd == "detail":
         cmd_detail(int(sys.argv[2]) if len(sys.argv) > 2 else 120,
                    sys.argv[3] if len(sys.argv) > 3 else "targets.json")
