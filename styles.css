@@ -258,3 +258,67 @@ img{display:block;max-width:100%}
 .sitchip{margin:6px 0 8px;padding:9px 12px;border-radius:12px;background:rgba(212,175,55,.12);border:1px solid rgba(212,175,55,.28);color:#f0d98a;font-size:14px}
 .modline{margin:2px 0 8px;font-size:12.5px;color:#93a4c0}
 .modline b{color:#cfe0ff;font-weight:600}
+
+/* ── 오프닝(스플래시) 화면 ─────────────────── */
+.splash{
+  position:fixed; inset:0; z-index:9999;
+  display:grid; place-items:center;
+  height:100vh; height:100dvh;
+  padding:0 24px; text-align:center;
+  background-color:#0b162c;
+  background-image:
+    radial-gradient(120% 78% at 50% 30%, #16263f 0%, #0d1a2e 42%, #0b162c 68%, #070f1d 100%);
+  color:#eef3fb;
+  opacity:1; transform:scale(1);
+  transition:opacity .55s ease, transform .55s ease;
+  -webkit-user-select:none; user-select:none; cursor:pointer;
+}
+.splash.out{opacity:0; transform:scale(1.04); pointer-events:none}
+html.splash-lock, html.splash-lock body{overflow:hidden}
+html.splash-skip #splash{display:none}
+
+.splash-glow{
+  position:absolute; left:50%; top:50%; width:min(88vw,430px); aspect-ratio:1;
+  transform:translate(-50%,-58%); border-radius:50%; pointer-events:none;
+  background:radial-gradient(circle, rgba(246,199,98,.20) 0%, rgba(246,199,98,.07) 42%, rgba(246,199,98,0) 68%);
+  animation:spGlow 2.6s ease-in-out infinite alternate;
+}
+.splash-mid{position:relative; z-index:1; transform:translateY(-2vh)}
+
+.splash-emblem{display:grid; place-items:center; animation:spPop .7s cubic-bezier(.22,.9,.28,1) both}
+.splash-emblem svg{
+  width:clamp(122px,33vw,152px); height:auto; display:block; overflow:visible;
+}
+
+.splash-name{
+  margin:22px 0 0; font-size:clamp(32px,10vw,46px); font-weight:900; letter-spacing:-.035em; line-height:1.12;
+  color:#f7faff; text-shadow:0 2px 18px rgba(120,160,220,.18);
+  animation:spUp .6s .16s cubic-bezier(.22,.9,.28,1) both;
+}
+.splash-name b{
+  color:var(--gold); -webkit-text-fill-color:var(--gold);
+}
+.splash-slogan{
+  margin:9px 0 0; font-size:clamp(13px,3.6vw,15px); font-weight:600; letter-spacing:.06em;
+  color:#b7c6dc; animation:spUp .6s .28s cubic-bezier(.22,.9,.28,1) both;
+}
+.splash-slogan::after{
+  content:""; display:block; width:46px; height:2px; margin:14px auto 0; border-radius:2px;
+  background:linear-gradient(90deg,rgba(246,199,98,0),rgba(246,199,98,.85),rgba(246,199,98,0));
+}
+.splash-src{
+  position:absolute; left:0; right:0; bottom:calc(env(safe-area-inset-bottom) + 26px);
+  margin:0 auto; max-width:330px; padding:0 22px;
+  font-size:10.5px; line-height:1.55; letter-spacing:-.005em; font-weight:500;
+  color:rgba(147,164,192,.68);
+  animation:spFade .8s .45s ease both;
+}
+@keyframes spPop{from{opacity:0; transform:scale(.9)} to{opacity:1; transform:scale(1)}}
+@keyframes spUp{from{opacity:0; transform:translateY(10px)} to{opacity:1; transform:translateY(0)}}
+@keyframes spFade{from{opacity:0} to{opacity:1}}
+@keyframes spGlow{from{opacity:.55; transform:translate(-50%,-58%) scale(.94)} to{opacity:1; transform:translate(-50%,-58%) scale(1.04)}}
+@media (prefers-reduced-motion:reduce){
+  .splash-emblem, .splash-name, .splash-slogan, .splash-src{animation:none}
+  .splash-glow{animation:none}
+  .splash{transition:opacity .3s linear}
+}

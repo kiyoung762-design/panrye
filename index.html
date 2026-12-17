@@ -12,9 +12,89 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="assets/icons/icon-192.png">
 <link rel="apple-touch-icon" href="assets/icons/icon-192.png">
-<link rel="stylesheet" href="styles.css?v=14">
+<link rel="stylesheet" href="styles.css?v=15">
+<script>/* 오프닝 화면을 이미 본 세션이면 깜빡임 없이 건너뛴다 */try{var _seen=sessionStorage.getItem('semopan_opening_v1')==='1';var _force=/(^|[?&])opening=1/.test(location.search);if(_seen&&!_force)document.documentElement.className+=' splash-skip';}catch(e){}</script>
 </head>
 <body>
+
+<!-- ═══ 오프닝(스플래시) ═══ -->
+<div id="splash" class="splash" role="status" aria-label="세모판 — 세상의 모든 판례">
+  <div class="splash-glow" aria-hidden="true"></div>
+  <div class="splash-mid">
+    <div class="splash-emblem">
+      <svg viewBox="0 0 140 140" role="img" aria-label="법원과 정의의 저울">
+        <defs>
+          <linearGradient id="gGold" gradientUnits="userSpaceOnUse" x1="70" y1="28" x2="70" y2="126">
+            <stop offset="0" stop-color="#ffe9b5"/>
+            <stop offset=".45" stop-color="#f6c762"/>
+            <stop offset="1" stop-color="#c88a1e"/>
+          </linearGradient>
+          <linearGradient id="gGoldLine" gradientUnits="userSpaceOnUse" x1="36" y1="26" x2="104" y2="124">
+            <stop offset="0" stop-color="#ffeec4"/>
+            <stop offset=".5" stop-color="#f4c163"/>
+            <stop offset="1" stop-color="#cf9226"/>
+          </linearGradient>
+          <radialGradient id="gSeal" cx="50%" cy="42%" r="60%">
+            <stop offset="0" stop-color="#f6c762" stop-opacity=".16"/>
+            <stop offset="1" stop-color="#f6c762" stop-opacity="0"/>
+          </radialGradient>
+        </defs>
+
+        <!-- 인장 테두리 -->
+        <circle cx="70" cy="70" r="63" fill="none" stroke="url(#gGoldLine)" stroke-width="1.1" opacity=".42"/>
+        <circle cx="70" cy="70" r="56.5" fill="url(#gSeal)" stroke="url(#gGoldLine)" stroke-width=".8" opacity=".55"/>
+
+        <g transform="translate(70 70) scale(0.9) translate(-70 -70)">
+        <!-- 정의의 저울 -->
+        <g stroke="url(#gGoldLine)" fill="none" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M40 44.5 H100"/>
+          <path d="M70 38.6 V66"/>
+          <circle cx="70" cy="36.2" r="2.6" fill="url(#gGold)" stroke="none"/>
+          <path d="M69 67.4 H71" stroke-width="0"/>
+          <path d="M63 67.6 H77"/>
+          <path d="M66.5 63.6 H73.5" opacity=".8" stroke-width="1.6"/>
+          <path d="M40.6 45 L36.4 56.4 M40.6 45 L44.8 56.4"/>
+          <path d="M99.4 45 L95.2 56.4 M99.4 45 L103.6 56.4"/>
+          <path d="M33.4 56.4 a7.2 7.2 0 0 0 14.4 0" fill="url(#gGold)" fill-opacity=".22"/>
+          <path d="M92.2 56.4 a7.2 7.2 0 0 0 14.4 0" fill="url(#gGold)" fill-opacity=".22"/>
+        </g>
+
+        <!-- 법원 건물 -->
+        <g stroke="url(#gGoldLine)" fill="none" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M44 92.5 L70 74 L96 92.5 Z" fill="url(#gGold)" fill-opacity=".13"/>
+          <path d="M70 74 V69.4" stroke-width="1.6" opacity=".7"/>
+          <path d="M48.4 97.6 H91.6"/>
+          <path d="M52 102.6 V112 M62.7 102.6 V112 M77.3 102.6 V112 M88 102.6 V112" stroke-width="2.9"/>
+          <path d="M46.6 116.4 H93.4"/>
+          <path d="M43 121 H97" opacity=".75"/>
+        </g>
+        </g>
+      </svg>
+    </div>
+    <h1 class="splash-name">세모<b>판</b></h1>
+    <p class="splash-slogan">세상의 모든 판례</p>
+  </div>
+  <p class="splash-src">판례 출처: 법제처 국가법령정보센터(law.go.kr) 공개 판례</p>
+</div>
+<script>/* 오프닝: 약 1.8초 뒤 사라지고, 누르면 바로 닫힌다 (app.js와 무관하게 동작) */
+(function(){
+  var el=document.getElementById('splash'); if(!el) return;
+  var root=document.documentElement;
+  if(root.classList.contains('splash-skip')){ el.remove(); return; }
+  try{ sessionStorage.setItem('semopan_opening_v1','1'); }catch(e){}
+  root.classList.add('splash-lock');
+  var done=false;
+  function close(){
+    if(done) return; done=true;
+    el.classList.add('out');
+    setTimeout(function(){ el.remove(); root.classList.remove('splash-lock'); }, 600);
+  }
+  el.addEventListener('click', close);
+  el.addEventListener('touchstart', close, {passive:true});
+  window.addEventListener('keydown', close);
+  setTimeout(close, 1800);
+})();
+</script>
 
 <div class="top">
   <div class="brand"><span class="mark">⚖</span><span>세모<b class="on">판</b></span></div>
@@ -105,6 +185,6 @@
 </nav>
 
 <div class="modal" id="modal"></div>
-<script src="app.js?v=20"></script>
+<script src="app.js?v=21"></script>
 </body>
 </html>
