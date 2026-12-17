@@ -1,0 +1,1624 @@
+<!DOCTYPE html>
+<html lang="ko">
+ <head>
+  <meta name="viewport" content="width=device-width,initial-scale=1.0" />  
+  <meta http-equiv="X-UA-Compatible" content="IE=edge" /> 
+  <meta http-equiv="Content-Type" content="text/html;charset=utf-8" />  
+  <script type="text/javascript">
+        /* 화면 디스플레이 설정 코드 전역변수 선언
+        * - 브라우저 JS는 서버 세션을 직접 읽을 수 없으므로 JSP에서 세션값을 렌더링해서 winodw 전역변수로 내려준다.
+        * - 이 코드는 common.js 보다 먼저 선언되어야 한다.
+        * */
+        window.APP_THEME_INFO = {
+            // 로그인 여부
+            isLogin : false,
+            // 사용자 화면 디스플레이 설정 코드 (300001:라이트모드, 300002:다크모드, 300003:시스템모드)
+            scrnStngCd : ''
+        };
+        var kakaoKey = '7d9effab87b9126df39695ca304bba41';
+    </script>        
+  <script type="text/javascript" src="/LSW/assets/js/jquery-3.7.1.min.js"></script> 
+  <script type="text/javascript" src="/LSW/assets/js/jquery-ui.min.js"></script> 
+  <script type="text/javascript" src="/LSW/assets/js/swiper.js"></script> 
+  <script type="text/javascript" src="/LSW/assets/js/common/common.js?Time=1797517463378"></script> 
+  <script type="text/javascript" src="/LSW/assets/js/common/CookieUtil.js"></script> 
+  <script type="text/javascript" src="/LSW/assets/js/common/jquery-custom.js?Time=1797517463378"></script> 
+  <script type="text/javascript" src="/LSW/assets/js/jquery/jquery-ui_2017.js"></script>  
+  <script type="text/javascript">
+    //링크 체크
+    var webRoot = '/LSW';
+    var isAsGubun = "IS";
+    var layerDiv = ".layerPop > .inner .cont .bodySideContent";
+
+    function isOutUrl(url){
+        if(!url) return false;
+        url = url.trim();
+        if(url.indexOf('/LSW') === 0) return false;
+        if(url.indexOf('blob')>-1) return false;
+        if(url.charAt(0) === '/') return false;
+        if(/^https?:\/\//i.test(url)) return false;
+        if(url.indexOf('www.') === 0) return false;
+        if(/^(javascript|#)/i.test(url)) return false;
+        return true;
+    }
+
+    function resolveUrl(url){
+        return isOutUrl(url) ? webRoot + '/' + url : url;
+    }
+
+    function checkP(url){
+        if(!url) return false;
+        return /Info|Proc/i.test(url);
+    }
+    
+    (function (){
+        let originalOpen = window.open;
+
+        //window.open
+        window.open = function(url,name,specs){
+            let resolved = resolveUrl(url);
+
+            if(checkP(resolved) && !specs){
+                specs ='width=1000px,height=800px';
+            }else if(checkP(resolved)){
+            }
+            if(url.includes('listShowYn=Y')){
+                resolved = resolved.replace('listShowYn=Y','listShowYn=N')
+            }
+            return originalOpen.call(window,resolved , name, specs);
+        };
+
+        let originalSubmit = HTMLFormElement.prototype.submit;
+
+        HTMLFormElement.prototype.submit = function(){
+
+            let action = this.getAttribute('action');
+            if(action && isOutUrl(action)){
+                this.setAttribute('action',resolveUrl(action))
+            }
+            return originalSubmit.call(this);
+        }
+
+        let originalXhrOpen = XMLHttpRequest.prototype.open;
+        XMLHttpRequest.prototype.open = function(method,url){
+            arguments[1] = resolveUrl(url);
+            return originalXhrOpen.apply(this,arguments);
+        }
+
+    })();
+
+    //ajax
+    $.ajaxPrefilter(function (options){
+        options.url = resolveUrl(options.url);
+    });
+
+    //a태그 herf
+    $(document).on('click','a[href]',function(e){
+        let href = $(this).attr('href');
+
+/*
+        //view가 infoP호출이면 가로챔
+        if(checkP(href)){
+            e.preventDefault();
+            window.open(setListShowYn(resolveUrl(href)),'_blank','width=1000px,height=800px');
+        }
+*/
+
+        if(isOutUrl(href)){
+            e.preventDefault();
+            let newHref = resolveUrl(href);
+            let target = $(this).attr('target');
+
+            if(target === '_blank'){
+                window.open(newHref,'_blank','width=1000px,height=800px');
+            }else{
+                window.location.href = newHref;
+            }
+        }
+    })
+
+    $(document).on('submit','form',function(e){
+       let $form = $(this);
+       let action  = $form.attr('action');
+
+       if(checkP(action) && $form.attr('target') ==='_blank'){
+           e.preventDefault();
+           let popupName = 'popup_'+Date.now();
+           window.open('',popupName,'width=1000px,height=800px');
+           $form.attr('action',resolveUrl(action));
+           $form.attr('target',popupName);
+
+           let $listShowYn = $('<input>', {type : 'hidden', name:'listShowYn',value:'N'});
+           $form.append($listShowYn);
+           $form[0].submit();
+           $listShowYn.remove();
+           return;
+       }
+
+       if(isOutUrl(action)){
+           $form.attr('action',resolveUrl(action));
+       }
+    })
+
+</script>
+  <link rel="shortcut icon" type="text/css" href="/LSW/assets/images/ico_favorites.ico" />
+  <link rel="stylesheet" type="text/css" href="/LSW/assets/css/common.css?Time=1797517463378" />
+  <link rel="stylesheet" type="text/css" href="/LSW/assets/css/swiper.css" />
+  <link rel="stylesheet" type="text/css" href="/LSW/assets/css/jquery-ui.css" />
+  <link rel="stylesheet" type="text/css" href="/LSW/assets/css/jquery.mCustomScrollbar.css" />
+  <link rel="stylesheet" type="text/css" href="/LSW/assets/css/layout.css" />
+  <link rel="stylesheet" type="text/css" href="/LSW/assets/css/contents.css?Time=1797517463378" />
+  <link rel="stylesheet" type="text/css" href="/LSW/assets/css/dark.css" />
+  <style type="text/css">
+        form { display:contents }
+    </style>
+  <title>보건범죄단속에관한특별조치법위반(부정의료업자)·의료법위반·사기·근로기준법위반·근로자퇴직급여보장법위반 &gt; 판례 | 국가법령정보센터</title>
+ </head>  
+ <body> 
+  <!-- loading --> 
+  <div class="loading" role="status" aria-label="로딩 중" style="display:none;"> 
+   <span aria-hidden="true"></span> 
+   <span aria-hidden="true"></span> 
+   <span aria-hidden="true"></span> 
+  </div> 
+  <!-- // loading --> 
+  <!-- 2026-09-23 --> 
+  <!-- skipNav --> 
+  <dl id="skipNav"> 
+   <dt>
+    바로가기 메뉴
+   </dt> 
+   <dd>
+    <a href="javascript:void(0)" onclick="fn_skipToViewCont()">본문 바로가기</a>
+   </dd> 
+   <dd>
+    <a href="javascript:void(0)" onclick="fn_skipToViewAside()">목록 바로가기</a>
+   </dd> 
+  </dl> 
+  <!-- //skipNav -->    
+  <meta charset="UTF-8" /> 
+  <meta name="viewport" content="width=device-width,initial-scale=1.0" /> 
+  <meta http-equiv="X-UA-Compatible" content="ie=edge" /> 
+  <meta name="format-detection" content="telephone=no, address=no, email=no" />  
+  <script src="/LSW/assets/js/jquery.ui.touch-punch.min.js"></script> 
+  <!-- 2026-06-17 js 추가 --> 
+  <script src="/LSW/assets/js/common.js"></script> 
+  <script src="/LSW/assets/js/emp/emp.js"></script> 
+  <script src="/LSW/assets/js/common/jquery-custom.js"></script> 
+  <script src="/LSW/assets/js/ls/lsLink.js"></script> 
+  <script type="text/javascript" src="/LSW/assets/js/prec/precJoLink.js"></script> 
+  <script src="/LSW/assets/js/prec/precOutPut.js"></script> 
+  <script src="/LSW/assets/js/common/xmlHttpUtil.js"></script> 
+  <script src="/LSW/assets/js/common/common-ex.js"></script> 
+  <script src="/LSW/assets/js/common/empInfoHistory.js"></script> 
+  <script src="/LSW/EDotXPressHtml/js/edotxpress-html.min.js"></script> 
+  <script src="/LSW/EDotXPressHtml/js/edotxpress-common.js"></script> 
+  <script src="/LSW/EDotXPressHtml/js/edotxpress-config-law.js"></script> 
+  <script type="text/javascript">
+        $(document).ready(function () {
+            if(false){
+                searchList('','');
+            }
+            lsEmpMenuIdxSet('0');
+            bdyHighlight('conScroll');
+
+            setDetailSelectCookie('010104', '626251');
+        })
+
+        // 현재 선택된 심급의 섹션으로 스크롤
+        function scrollToSection(sectionId) {
+            // 현재 선택된 precSeq 가져오기
+            var precSeqInput = document.getElementById('precSeq');
+            var currentPrecSeq = precSeqInput ? precSeqInput.value : '';
+
+            if (!currentPrecSeq) {
+                // precSeq가 없으면 기본 방식으로 이동
+                var target = document.getElementById(sectionId);
+                if (target) {
+                    target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                }
+                return;
+            }
+
+            // 심급별 id로 이동 (예: sa-69597)
+            var targetId = sectionId + '-' + currentPrecSeq;
+            var target = document.getElementById(targetId);
+
+            if (target) {
+                target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            } else {
+                // 해당 섹션이 없으면 기본 id로 시도
+                target = document.getElementById(sectionId);
+                if (target) {
+                    target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                }
+            }
+        }
+
+        //목록검색
+        function searchList(pg,query3,cb,clearQuery){
+            $("#frm_pg").val(pg);
+            $("#frm_query3").val(query3);
+
+            //검색 버튼으로 호출한 경우에만 query초기화
+            if (clearQuery === true){
+                $("#frm_query").val(query3);
+                $("#frm_query3").val("");
+            }
+
+            // layoutLoadMask();
+            hNavigating = false;
+            $.ajax({
+                url: false ? 'dtlSch.do' : 'precSc.do',
+                type:'POST',
+                data: $.param($("#infoFrm").serializeArray().filter(function(ele){ return ele.value !== ''})) ,
+                success : function(responseData) {
+                    $("#precSearchResult").html(responseData)
+                    //일치하는 검색결과가 없을때
+                    setTimeout(function (){
+                        if(!hNavigating && cb) cb();
+                    },0)
+                    // requestAnimationFrame(function(){
+                    //     requestAnimationFrame(function(){
+                    //         layoutUnMask();
+                    //     })
+                    // });
+                }
+            })
+        }
+
+        // 판례체계도 팝업 열기
+        function openPrecStmdPopup() {
+            let currentPrecSeq = $('#precSeq').val() ? $('#precSeq').val() : '';
+            if (currentPrecSeq) {
+                let url = "precStmdInfoP.do?precSeq=" + currentPrecSeq;
+                openScrollPop(url, "1024px");
+            } else {
+                alert('판례 정보를 찾을 수 없습니다.');
+            }
+        }
+
+        //관심법령추가
+        
+        function interestLaw(){
+            let pDivision = 'II';
+            let pApplicationId = 1;
+            let pListName = 'interest';
+            let pTitle    = $("#precNm").val();
+            let pLsId     = '';
+            let pAncNo    = '2024도19179';
+            let pLsiSeq   = '626251';
+            let pEfYd     = '20261001';
+            let pKndClsCd = '010104';
+            let pGourl = "http://" + location.host + "/판례/" + Space_All(pTitle)+"/("+Space_All(pAncNo)+")";
+            let pFolderName = '판례';
+
+            if(false){
+                interestLawSave(pDivision, pApplicationId, pListName, pTitle, pLsId, pAncNo, pLsiSeq, pEfYd, pKndClsCd, pGourl, pFolderName);
+            } else {
+                if(confirm("로그인이 필요한 서비스입니다.\n로그인 하시겠습니까?")){
+                    document.location.href = "/LSW/login.do?menuId=6";
+                }
+            }
+            return;
+        }
+
+
+        function infoPrintSavePrec(){
+            getJoOutPutList('outPutJoListDiv','99', '1',$("#precSeq").val(), 'N');
+            // 24.05.23 시각장애인협회 웹접근성 검토의견 조치 - 범위설정,용지/폰트설정 상위탭 선택 정보 인식
+            el("maClsBtn").focus();
+
+            fn_layer('precSaveLayer',this,'450');
+            // 다건 심급일 때만 심급별 콘텐츠 체크박스 생성
+            if (typeof linkedPrecData !== 'undefined' && linkedPrecData && linkedPrecData.length > 1) {
+                setTimeout(function() {
+                    initTrialContentCheckboxes();
+                }, 500);
+            }
+        }
+
+
+
+        // 법령/자치법규  조문 목록조회 요청
+        function getJoOutPutList(divId, mode, nwYn, precSeq, previewYn){
+            var url = "precJoListRInc.do";
+
+            if (precSeq != null && divId != ""){
+                if($('#'+divId).children().length == 0){
+                    procObj = makeOutPutJoTopTree;
+
+                    url += "?precSeq=" + precSeq
+                        + "&mode=" + mode
+                        + "&chapNo=1"
+                        + "&nwYn=" + nwYn
+                        + "&preview=" + previewYn;
+
+                    joListTreeValue.checkYn = 0;
+
+                    joListTreeValue.mode = 0;
+                    joListTreeValue.divId = divId;
+                    joListTreeValue.precSeq = precSeq;
+                    joListTreeValue.nwYn = nwYn;
+                    doRequestUsingPOST( url );
+                }
+            }
+        }
+
+        /**
+         * 범위설정 탭에 심급별 계층 구조 체크박스 생성
+         */
+        function initTrialContentCheckboxes() {
+            var outPutJoListDiv = document.getElementById('outPutJoListDiv');
+            if (!outPutJoListDiv) return;
+
+            var hasLinkedPrec = typeof linkedPrecData !== 'undefined' && linkedPrecData && linkedPrecData.length > 1;
+
+            if (!hasLinkedPrec) {
+                // 단일 판례는 기존 내용(조문 목록)을 유지하고 함수 종료
+                return;
+            }
+
+            var html = '';
+            var contentTypes = [
+                {id: 'judItm', label: '판시사항', hasKey: 'hasJudItm'},
+                {id: 'judGst', label: '판결요지', hasKey: 'hasJudGst'},
+                {id: 'conJo', label: '참조조문', hasKey: 'hasConJo'},
+                {id: 'conPrec', label: '참조판례', hasKey: 'hasConPrec'},
+                {id: 'precCts', label: '전문', hasKey: 'hasPrecCts'}
+            ];
+
+            linkedPrecData.forEach(function(prec) {
+                html += '<input type="checkbox" class="dep1 trialCheckbox" checked="checked" ';
+                html += 'id="trial_' + prec.precSeq + '" ';
+                html += 'data-prec-seq="' + prec.precSeq + '" ';
+                html += 'onclick="toggleTrialContents(' + prec.precSeq + ', this.checked);" />';
+                html += '<label for="trial_' + prec.precSeq + '">' + prec.tls + '심 (' + prec.evtNo + ')</label>';
+                html += '<ul class="trial-contents" id="contents_' + prec.precSeq + '" style="margin-left: 20px;">';
+
+                contentTypes.forEach(function(ct) {
+                    // 해당 심급에 실제로 데이터가 있는 항목만 표시
+                    if (prec[ct.hasKey]) {
+                        html += '<li>';
+                        html += '<input type="checkbox" class="dep2 contentCheckbox" checked="checked" ';
+                        html += 'id="content_' + prec.precSeq + '_' + ct.id + '" ';
+                        html += 'data-prec-seq="' + prec.precSeq + '" ';
+                        html += 'data-content-type="' + ct.id + '" />';
+                        html += '<label for="content_' + prec.precSeq + '_' + ct.id + '">' + ct.label + '</label>';
+                        html += '</li>';
+                    }
+                });
+
+                html += '</ul>';
+            });
+
+            outPutJoListDiv.innerHTML = html;
+        }
+
+    </script>   
+  <form id="infoFrm" name="infoFrm" action="precInfoP.do" method="get" onsubmit="removeEmptyParams(this);"> 
+   <input type="hidden" id="frm_query" name="query" value="" /> 
+   <input type="hidden" id="frm_query2" name="query2" value="" /> 
+   <input type="hidden" id="frm_query3" name="query3" value="" /> 
+   <input type="hidden" id="frm_bdyQuery" name="bdyQuery" value="" /> 
+   <input type="hidden" id="frm_pg" name="pg" value="" /> 
+   <input type="hidden" id="frm_subMenuId" name="subMenuId" value="" /> 
+   <input type="hidden" id="frm_tabMenuId" name="tabMenuId" value="" /> 
+   <input type="hidden" id="frm_tabMenuIdx" name="tabMenuIdx" value="" /> 
+   <input type="hidden" id="frm_precSeq" name="precSeq" value="626251" /> 
+   <input type="hidden" name="popYn" value="Y" /> 
+   <input type="hidden" id="frm_listShowYn" name="listShowYn" value="N" /> 
+   <input class="setDefault" type="hidden" id="frm_outmax" name="outmax" value="15" /> 
+   <input class="setDefault" type="hidden" id="frm_evtKnd" name="evtKnd" value="" /> 
+   <input class="setDefault" type="hidden" id="frm_caseGd" name="caseGd" value="" /> 
+   <input class="setDefault" type="hidden" id="frm_curtKnd" name="curtKnd" value="" /> 
+   <input class="setDefault" type="hidden" id="frm_lsBasicDts" name="lsBasicDts" value="" /> 
+   <input class="setDefault" type="hidden" id="frm_prncYdStart" name="prncYdStart" value="" /> 
+   <input class="setDefault" type="hidden" id="frm_prncYdEnd" name="prncYdEnd" value="" /> 
+   <input class="setDefault" type="hidden" id="curtNm" name="curtNm" value="" /> 
+   <input class="setDefault" type="hidden" id="frm_orgCls" name="orgCls" value="" /> 
+   <input class="setDefault" type="hidden" id="frm_selSort1" name="selSort1" value="" /> 
+   <input class="setDefault" type="hidden" id="frm_selSort2" name="selSort2" value="" /> 
+  </form> 
+  <!-- viewWrap --> 
+  <div id="viewWrap"> 
+   <!-- viewContainer --> 
+   <div id="viewContainer"> 
+    <!-- viewHeader --> 
+    <div class="viewHeader"> 
+     <button type="button" class="btnBack">이전 페이지</button> 
+    </div> 
+    <!--/ viewHeader --> 
+    <!-- 2026-06-23 뷰어 레이아웃 변경 --> 
+    <!-- viewTop --> 
+    <div class="viewTop"> 
+     <!-- tabWrap --> 
+     <div class="tabWrap sub"> 
+      <!-- tabBtn --> 
+      <div class="tabBtn"> 
+       <div class="swiper-wrapper"> 
+        <a href="javascript:void(0)" onclick="fconEmpDt('prec')" class="swiper-slide">관련자료</a> 
+        <a href="javascript:void(0)" onclick="openPrecStmdPopup()" class="swiper-slide">판례체계도</a> 
+        <a href="javascript:void(0)" onclick="attFlListView(this,'prec');" class="swiper-slide">첨부파일</a> 
+       </div> 
+      </div> 
+      <!--/ tabBtn --> 
+     </div> 
+     <!--/ tabWrap --> 
+     <!-- right --> 
+     <div class="right"> 
+      <!--/ mTopFix --> 
+      <div class="mTopFix"> 
+       <!-- screenControls --> 
+       <div class="screenControls"> 
+        <button type="button" class="btnMinus">글자 축소</button> 
+        <span>100%</span> 
+        <button type="button" class="btnPlus">글자 확대</button> 
+       </div> 
+       <!--/ screenControls --> 
+      </div> 
+      <!--/ mTopFix --> 
+      <!-- // 2026-06-29 mTopFix로 변경 (레이아웃 변경) --> 
+     </div> 
+     <!--/ right --> 
+    </div> 
+    <!-- viewTop --> 
+    <!-- // 2026-06-23 뷰어 레이아웃 변경 --> 
+    <!-- 2026-07-24 btnArea 위치변경  --> 
+    <button type="button" class="btnBotPop case" data-id="select">선택</button> 
+    <!-- topArea --> 
+    <div class="topArea mPop" pop-title="선택하세요" data-id="select"> 
+     <!-- 2026-06-23 뷰어 레이아웃 변경 --> 
+     <!-- inner --> 
+     <div class="inner"> 
+      <!-- searchArea (PC) --> 
+      <button type="button" class="btn btnSm btnSearch" onclick="setBdyKeyVal(); fn_layer('bdySearchLayer',this,'450')"><span>화면내 검색</span></button> 
+      <!--/ searchArea --> 
+      <!-- btnArea --> 
+      <div class="btnArea"> 
+       <!-- 2026-07-24 button > a 태그 변경 --> 
+       <div class="share"> 
+        <a class="btn btnSm btnWhite" onclick="snsShareLayer(5)" title="공유"><img alt="공유" src="/LSW/assets/images/viewer/ico0106.svg" /><span class="blind">공유</span></a> 
+        <div class="shareBox"> 
+         <script src="/LSW/assets/js/oneview/kakao.js"></script> 
+         <input type="hidden" class="snsAddress" value="" /> 
+         <div class="inBox"> 
+          <ul> 
+           <li><a href="javascript:shareOnKakao();" title="카카오톡 새 창 열림"><img src="/LSW/assets/images/ico-sns01.svg" alt="카카오톡" />카카오톡</a></li> 
+           <li><a title="페이스북 새 창 열림" href="javascript:shareOnFacebook();"><img src="/LSW/assets/images/ico-sns02.svg" alt="페이스북" />페이스북</a></li> 
+           <li><a title="트위터 새 창 열림" href="javascript:shareOnTwitter();"><img src="/LSW/assets/images/ico-sns03.svg" alt="트위터" />트위터</a></li> 
+           <li><a title="라인 새 창 열림" href="javascript:shareOnLine();"><img src="/LSW/assets/images/ico-sns04.svg" alt="라인" />라인</a></li> 
+           <li><a href="javascript: shareUrl();"><img src="/LSW/assets/images/ico-sns05.svg" alt="주소링크" />주소복사</a></li> 
+          </ul> 
+          <button type="button" class="btnSnsClose">닫기</button> 
+         </div> 
+        </div> 
+       </div> 
+       <a href="javascript:void(0);" class="btn btnSm btnWhite" title="관심법령추가" onclick="interestLaw(); return false;"><img alt="" src="/LSW/assets/images/viewer/ico0107.svg" /><span class="blind">관심법령추가</span></a> 
+       <a href="javascript:void(0);" onclick="infoPrintSavePrec();" class="btn btnSm btnWhite" title="저장"><img alt="" src="/LSW/assets/images/viewer/ico0104.svg" /><span class="blind">저장</span></a> 
+       <a href="javascript:void(0);" onclick="printContents(lsEmpMenuIdx)" class="btn btnSm btnWhite" title="프린트"><img alt="" src="/LSW/assets/images/viewer/ico0105.svg" /><span class="blind">프린트</span></a> 
+       <a href="javascript:void(0);" class="btn btnSm btnWhite" id="eDotViewr" onclick="openBrlViewer('판례');" title="점자뷰어"><img alt="점자뷰어" src="/LSW/assets/images/ico-braille.svg" /><span class="blind">점자뷰어</span></a> 
+       <!-- // 2026-06-30 버튼 title 추가 --> 
+       <!-- // 2026-07-24 button > a 태그 변경 --> 
+      </div> 
+      <!--/ btnArea --> 
+     </div> 
+     <!--/ inner --> 
+     <!-- // 2026-06-23 뷰어 레이아웃 변경 --> 
+    </div> 
+    <!--/ topArea --> 
+    <!-- // 2026-07-24 btnArea 위치변경  --> 
+    <!-- viewContents --> 
+    <div class="viewContents"> 
+     <!-- aside --> 
+     <div class="aside mPop" data-id="aside"> 
+      <div class="inner"> 
+       <!-- 2026-06-24 aside 타이틀 변경 --> 
+       <h3 id="asideTitle">보건범죄단속에관한특별조치법위반(부정의료업자)·의료법위반·사기·근로기준법위반·근로자퇴직급여보장법위반</h3> 
+       <!-- // 2026-06-24 aside 타이틀 변경 --> 
+       <div class="inBox"> 
+        <!-- 2026-07-08 AS-IS 형태로 수정 --> 
+        <div class="list_bx_in"> 
+         <ul class="inner"> 
+          <li> 
+           <ul> 
+            <li> <a id="btn_sa-626251" href="javascript:void(0)" onclick="scrollToSection('sa-626251'); return false;" class="tabBtns" style="display: none;">판시사항</a> <a id="btn_yo-626251" href="javascript:void(0)" onclick="scrollToSection('yo-626251'); return false;" class="tabBtns" style="display: none;">판결요지</a> <a id="btn_conLsJo-626251" href="javascript:void(0)" onclick="scrollToSection('conLsJo-626251'); return false;" class="tabBtns" style="display: none;">참조조문</a> <a id="btn_conPrec-626251" href="javascript:void(0)" onclick="scrollToSection('conPrec-626251'); return false;" class="tabBtns" style="display: none;">참조판례</a> <a id="btn_jun-626251" href="javascript:void(0)" onclick="scrollToSection('jun-626251'); return false;" class="tabBtns" style="display: none;">전문</a> </li> 
+           </ul> </li> 
+         </ul> 
+        </div> 
+        <!-- // 2026-07-08 AS-IS 형태로 수정 --> 
+       </div> 
+      </div> 
+     </div> 
+     <!--/ aside --> 
+     <button type="button" class="btnToggleAside btnBotPop" data-id="aside">판례 리스트 열기</button> 
+     <!-- 2026-07-16 사이드 검색영역 토글버튼 추가 --> 
+     <!-- cont --> 
+     <div class="cont"> 
+      <!-- contentBody --> 
+      <div id="contentBody" class="scr_ctrl"> 
+       <div id="sideCenter" class="cont_area" style="width: 1635px;"> 
+        <script type="text/javascript" src="/LSW/assets/js/ls/lsLink.js"></script> 
+        <script type="text/javascript">
+    $(document).ready(function () {
+        setTabBtns();
+    })
+    //탭버튼 숨기기
+    function setTabBtns(){
+        $('.tabBtns').each(function(){
+            let contentId = this.id.replace('btn_','');
+            if($("#"+contentId).length > 0){
+                $(this).show();
+            }else {
+                $(this).hide();
+            }
+        })
+    }
+</script> 
+        <script type="text/javascript">
+
+
+
+    /*선택된 심급 및 콘텐츠 정보를 JSON으로 수집*/
+    function collectSelectedTrialContents() {
+        var selected = [];
+        var trialCheckboxes = document.querySelectorAll('.trialCheckbox:checked');
+
+        trialCheckboxes.forEach(function(trialCb) {
+            var precSeq = trialCb.getAttribute('data-prec-seq');
+            var contents = [];
+
+            var contentCheckboxes = document.querySelectorAll('.contentCheckbox[data-prec-seq="' + precSeq + '"]:checked');
+            contentCheckboxes.forEach(function(contentCb) {
+                contents.push(contentCb.getAttribute('data-content-type'));
+            });
+
+            if (contents.length > 0) {
+                selected.push({
+                    precSeq: precSeq,
+                    contents: contents
+                });
+            }
+        });
+
+        return JSON.stringify(selected);
+    }
+
+    (function () {
+        initEDotXPress('\uBCF4\uAC74\uBC94\uC8C4\uB2E8\uC18D\uC5D0\uAD00\uD55C\uD2B9\uBCC4\uC870\uCE58\uBC95\uC704\uBC18(\uBD80\uC815\uC758\uB8CC\uC5C5\uC790)\u00B7\uC758\uB8CC\uBC95\uC704\uBC18\u00B7\uC0AC\uAE30\u00B7\uADFC\uB85C\uAE30\uC900\uBC95\uC704\uBC18\u00B7\uADFC\uB85C\uC790\uD1F4\uC9C1\uAE09\uC5EC\uBCF4\uC7A5\uBC95\uC704\uBC18');
+
+        // 다건 심급일 때만 심급 선택 버튼 처리
+        if (typeof linkedPrecData !== 'undefined' && linkedPrecData && linkedPrecData.length > 1) {
+
+            // 기존 심급 선택 영역 제거 (trial-select-btn을 포함한 l_bx 전체 제거)
+            var existingTrialBtns = document.querySelectorAll('.trial-select-btn');
+            if (existingTrialBtns && existingTrialBtns.length > 0) {
+                // 첫 번째 trial-select-btn의 부모 l_bx를 찾아서 제거
+                var parentLBox = existingTrialBtns[0].closest('.l_bx');
+                if (parentLBox) {
+                    parentLBox.remove();
+                }
+            }
+
+            // 심급 선택 버튼 추가
+            var bodyTopArea = document.querySelector('.body_top_area');
+            if (bodyTopArea) {
+                // 새 심급 선택 영역 생성 (별도 l_bx div로 생성)
+                var trialSelectHtml = '<div class="l_bx trial-select-area-wrapper">';
+
+                linkedPrecData.forEach(function(prec) {
+                    var activeClass = prec.isFirst ? 'active' : '';
+                    var tlsText = prec.tls ? prec.tls + '심' : '판례';
+
+                    trialSelectHtml += '<a href="#trial-' + prec.precSeq + '" ' +
+                        'class="btn type8 trial-select-btn ' + activeClass + '" ' +
+                        'data-prec-seq="' + prec.precSeq + '" ' +
+                        'title="' + prec.tls + '심 선택">' +
+                        tlsText +
+                        '<span style="font-size: 0.85em; color: #666; margin-left: 4px;">' + prec.evtNo + '</span>' +
+                        '</a>';
+                });
+
+                trialSelectHtml += '</div>';
+
+                // .body_top_area의 맨 앞에 추가 (첫 번째 .l_bx 전에)
+                bodyTopArea.insertAdjacentHTML('afterbegin', trialSelectHtml);
+
+                // 동적으로 추가된 버튼에 이벤트 리스너 추가
+                var trialBtns = document.querySelectorAll('.trial-select-btn');
+                trialBtns.forEach(function(btn) {
+                    btn.addEventListener('click', function() {
+                        // 모든 버튼에서 active 제거
+                        trialBtns.forEach(function(b) {
+                            b.classList.remove('active');
+                        });
+                        // 클릭된 버튼에 active 추가
+                        this.classList.add('active');
+
+                        // hidden 필드 업데이트
+                        var precSeq = this.getAttribute('data-prec-seq');
+                        var precSeqInput = document.getElementById('precSeq');
+                        var fPrecSeqInput = document.getElementById('fPrecSeq');
+                        if (precSeqInput) precSeqInput.value = precSeq;
+                        if (fPrecSeqInput) fPrecSeqInput.value = precSeq;
+                    });
+                });
+            }
+        }
+
+    })();
+
+    (function() {
+        var targetPrecSeq = document.getElementById('targetPrecSeq');
+        if (targetPrecSeq && targetPrecSeq.value) {
+            var targetEl = document.getElementById('trial-' + targetPrecSeq.value);
+            if (targetEl) {
+                setTimeout(function() {
+                    targetEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                }, 100);
+            }
+        }
+    })();
+</script> 
+        <input type="hidden" id="precSeq" value="626251" /> 
+        <input type="hidden" name="precNm" id="precNm" value="보건범죄단속에관한특별조치법위반(부정의료업자)·의료법위반·사기·근로기준법위반·근로자퇴직급여보장법위반" /> 
+        <input type="hidden" name="precNo" id="precNo" value="2024도19179" /> 
+        <input type="hidden" name="precYd" id="precYd" value="20261001" /> 
+        <input type="hidden" id="targetPrecSeq" value="" /> 
+        <!-- 법령명 --> 
+        <div id="conTop" class="cont_top conTop"> 
+         <a id="top"></a> 
+         <!-- 국민신문고 연결배너 출력 --> 
+         <h2>보건범죄단속에관한특별조치법위반(부정의료업자)·의료법위반·사기·근로기준법위반·근로자퇴직급여보장법위반</h2> 
+         <div class="ct_sub"> 
+          <span>[대법원 2026. 10. 1. 선고 2024도19179 판결]</span> 
+         </div> 
+        </div> 
+        <div id="conScroll" class="scr_area" style="overflow-y: auto; height: 561px; width: 1635px;"> 
+         <div class="pgroup conScroll" style="padding-left:28px;" id="conScroll02"> 
+          <h4 id="sa-626251">【판시사항】</h4> 
+          <p class="pty4"><br /> 의료기관에서 비의료인이 의료행위를 한 경우, 그 의료기관이 국민건강보험법상 요양급여비용을 적법하게 지급받을 자격이 있는지 여부<strong>(소극)</strong> 및 이는 의료기관에서 비의료인이 의료인과 함께 의료행위를 한 경우에도 마찬가지인지 여부<strong>(적극)</strong> / 의료기관에서 비의료인이 의료인과 함께 의료행위를 하였음에도, 의료기관 대표자 등이 이러한 사실을 숨긴 채 마치 의료인이 적법하게 의료행위를 한 것처럼 국민건강보험공단에 그 부분 의료행위에 관한 요양급여비용까지 청구하여 지급받은 경우, 그 부분 요양급여비용에 관한 사기죄가 성립하는지 여부<strong>(적극)</strong> 및 의료기관 대표자 등이 이러한 사정을 알고도 미필적으로라도 이를 용인한 경우, 사기죄의 고의 유무<strong>(적극)</strong><br /></p> 
+          <h4 id="yo-626251">【판결요지】</h4> 
+          <p class="pty4"> 헌법은 국민의 보건에 관한 국가적 보호의무를 선언하고 있고(<a href="#AJAX" class="link" data-ls-nm="대한민국헌법" onclick="javascript:fncPrecJoPop(61603,'0036','00','0003','0000','00','0000','20150513');">제36조 제3항</a>), 국민건강보험은 이를 실현하기 위해 피보험자인 국민이 납부하는 기여금 형태의 보험료와 국고부담을 재원으로 하여 국민 보건에 관하여 발생하는 사회적 위험을 보험의 방식으로 대처하는 일종의 사회보험이다. 이에 따라 국민건강보험법은, 국민의 질병ㆍ부상에 대한 예방ㆍ진단ㆍ치료ㆍ재활과 출산ㆍ사망 및 건강증진에 대하여 보험급여를 실시함으로써 국민보건 향상과 사회보장 증진에 이바지함을 목적으로 하면서(<a href="#AJAX" class="link" data-ls-nm="국민건강보험법" onclick="javascript:fncPrecJoPop(154037,'0001','00','0000','0000','00','0000','20150513');">제1조</a>), 공법인인 국민건강보험공단을 단일의 보험자로 설립하고(<a href="#AJAX" class="link" data-ls-nm="국민건강보험법" onclick="javascript:fncPrecJoPop(154037,'0013','00','0000','0000','00','0000','20150513');">제13조</a>), 의료법에 따라 개설된 의료기관만을 요양기관으로 건강보험제도 내에 편입시킨 다음 이들로 하여금 요양급여를 실시하게 하고(<a href="#AJAX" class="link" data-ls-nm="국민건강보험법" onclick="javascript:fncPrecJoPop(154037,'0042','00','0000','0000','00','0000','20150513');">제42조</a>), 요양급여 실시에 따른 비용 중 공단부담금에 해당하는 부분에 대해서는 요양기관이 직접 국민건강보험공단을 상대로 ‘요양급여비용’을 청구하도록 규정하고 있다(<a href="#AJAX" class="link" data-ls-nm="국민건강보험법" onclick="javascript:fncPrecJoPop(154037,'0044','00','0001','0000','00','0000','20150513');">제44조 제1항</a>, <a href="#AJAX" class="link" data-ls-nm="국민건강보험법" onclick="javascript:fncPrecJoPop(154037,'0047','00','0001','0000','00','0000','20150513');">제47조 제1항</a>).<br /> 의료인이 아니면 누구든지 의료행위를 할 수 없고 의료인도 면허된 것 이외의 의료행위를 할 수 없으며[<a href="#AJAX" class="link" data-ls-nm="의료법" onclick="javascript:fncPrecJoPop(208468,'0027','00','0001','0000','00','0000','20191024');">구 의료법(2019. 8. 27. 법률 제16555호로 개정되기 전의 것, 이하 같다) 제27조 제1항</a> 본문], 이를 위반한 사람은 형사처벌을 받는다(<a href="#AJAX" class="link" data-ls-nm="의료법" onclick="javascript:fncPrecJoPop(208468,'0087','00','0002','0002','00','0000','20191024');">구 의료법 제87조 제2항 제2호</a>). 또한 영리를 목적으로 의사가 아닌 사람이 의료행위를 업으로 할 경우에는 <a href="#AJAX" class="link" data-ls-nm="보건범죄 단속에 관한 특별조치법" onclick="javascript:fncPrecJoPop(136678,'0005','00','0000','0001','00','0000','20150513');">보건범죄 단속에 관한 특별조치법 제5조 제1호</a>에 따라 가중된 형사처벌을 받는다. 의료법이 의료인의 자격을 엄격히 제한하면서 의료인이 아닌 사람은 의료행위를 할 수 없도록 하고 있는 취지는, 의료행위가 고도의 전문적 지식과 경험을 필요로 함과 동시에 사람의 생명ㆍ신체 또는 일반 공중위생과 밀접하고 중대한 관계에 있다는 점을 고려하여, 의료인이 아닌 사람이 의료행위를 함으로써 생길 수 있는 사람의 생명ㆍ신체나 일반 공중위생에 발생할 수 있는 위험을 방지하여 궁극적으로 국민의 건강을 보호하고 증진하고자 하는 데 있다.<br /> 이와 같은 국민건강보험의 사회보험적 성격, 국민건강보험법의 입법 목적 및 요양급여비용 지급 요건 및 절차, 무면허 의료행위에 대한 법적 규율 및 그 취지 등을 종합하여 보면, 원칙적으로 의료기관이 요양급여 실시에 따라 국민건강보험공단을 상대로 요양급여비용을 청구하려면 그 요양급여가 의료법에 따라 개설된 의료기관 내에서 실시되어야 할 뿐만 아니라 개별 요양급여 행위도 의료법에 따른 적법한 의료행위여야 한다고 봄이 타당하다. 따라서 의료기관에서 의료인이 아닌 사람이 의료행위를 한 경우에는 그 의료기관은 국민건강보험법상 요양급여비용을 적법하게 지급받을 자격이 없고, 이는 의료기관에서 의료인이 아닌 사람이 의료인과 함께 의료행위를 한 경우에도 마찬가지이다.<br /> 나아가 의료기관에서 의료인이 아닌 사람이 의료인과 함께 의료행위를 하였음에도, 의료기관의 대표자 등이 이러한 사실을 숨긴 채 마치 의료인이 적법하게 의료행위를 한 것처럼 국민건강보험공단에 그 부분 의료행위에 관한 요양급여비용까지 지급을 청구하는 것은 국민건강보험공단으로 하여금 요양급여비용 지급에 관한 의사결정에 착오를 일으키게 하는 것으로서 사기죄의 기망행위에 해당하고, 이러한 기망행위에 의하여 국민건강보험공단으로부터 요양급여비용을 지급받을 경우에는 그 부분 요양급여비용에 관한 사기죄가 성립한다. 또한 의료기관의 대표자 등이 이러한 사정을 알고도 미필적으로라도 이를 용인하였다면 사기죄에서의 고의도 있다고 보아야 한다.<br /></p> 
+          <h4 id="conLsJo-626251">【참조조문】</h4> 
+          <div data-ref-jo-src="380401">
+           <p class="pty4"> <a href="#AJAX" class="link" data-ls-nm="대한민국헌법" onclick="javascript:fncPrecJoPop(61603,'0036','00','0003','0000','00','0000','20150513');">헌법 제36조 제3항</a>, <a href="#AJAX" class="link" data-ls-nm="형법" onclick="javascript:fncPrecJoPop(284025,'0013','00','0000','0000','00','0000','20261001');">형법 제13조</a>, <a href="#AJAX" class="link" data-ls-nm="형법" onclick="javascript:fncPrecJoPop(284025,'0347','00','0000','0000','00','0000','20261001');">제347조</a>, <a href="#AJAX" class="link" data-ls-nm="국민건강보험법" onclick="javascript:fncPrecJoPop(154037,'0001','00','0000','0000','00','0000','20150513');">국민건강보험법 제1조</a>, <a href="#AJAX" class="link" data-ls-nm="국민건강보험법" onclick="javascript:fncPrecJoPop(154037,'0013','00','0000','0000','00','0000','20150513');">제13조</a>, <a href="#AJAX" class="link" data-ls-nm="국민건강보험법" onclick="javascript:fncPrecJoPop(154037,'0042','00','0000','0000','00','0000','20150513');">제42조</a>, <a href="#AJAX" class="link" data-ls-nm="국민건강보험법" onclick="javascript:fncPrecJoPop(154037,'0044','00','0001','0000','00','0000','20150513');">제44조 제1항</a>, <a href="#AJAX" class="link" data-ls-nm="국민건강보험법" onclick="javascript:fncPrecJoPop(154037,'0047','00','0001','0000','00','0000','20150513');">제47조 제1항</a>, <a href="#AJAX" class="link" data-ls-nm="의료법" onclick="javascript:fncPrecJoPop(208468,'0027','00','0001','0000','00','0000','20191024');">구 의료법(2019. 8. 27. 법률 제16555호로 개정되기 전의 것) 제27조 제1항</a>, <a href="#AJAX" class="link" data-ls-nm="의료법" data-full-text="구 의료법(2019. 8. 27. 법률 제16555호로 개정되기 전의 것)" onclick="javascript:fncPrecJoPop(208468,'0087','00','0002','0002','00','0000','20191024');">제87조 제2항 제2호</a>(현행 <a href="#AJAX" class="link" data-ls-nm="의료법" onclick="javascript:fncPrecJoPop(283899,'0087','02','0002','0002','00','0000','20261001');">제87조의2 제2항 제2호</a> 참조), <a href="#AJAX" class="link" data-ls-nm="보건범죄 단속에 관한 특별조치법" onclick="javascript:fncPrecJoPop(136678,'0005','00','0000','0001','00','0000','20150513');">보건범죄 단속에 관한 특별조치법 제5조 제1호</a> <br /></p>
+          </div> 
+          <h4 id="conPrec-626251">【참조판례】</h4> 
+          <p class="pty4"> <a href="#AJAX" onclick="javascript:showCase('2007도5531');">대법원 2009. 5. 14. 선고 2007도5531 판결</a>(공2009상, 906)<br /></p> 
+          <br />
+          <h4 id="jun-626251">【전문】</h4> 
+          <h5>【피 고 인】</h5>
+          <p class="pty4_dep1"> 피고인 1 외 2인<br /></p>
+          <h5>【상 고 인】</h5>
+          <p class="pty4_dep1"> 피고인들 및 검사(피고인 1에 대하여)<br /></p>
+          <h5>【변 호 인】</h5>
+          <p class="pty4_dep1"> 법무법인 에이프로 외 4인<br /></p>
+          <h5>【원심판결】</h5>
+          <p class="pty4_dep1"> 서울중앙지법 2024. 11. 14. 선고 2022노2526 판결</p>
+          <h5>【주 문】</h5>
+          <p class="pty4_dep1"> 원심판결 중 피고인 1에 대한 부분을 파기하고, 이 부분 사건을 서울중앙지방법원에 환송한다. 피고인 2, 피고인 3의 상고를 모두 기각한다.<br /><br /></p>
+          <h5>【이 유】</h5>
+          <p class="pty4_dep1"> 상고이유(상고이유서 제출기간이 지난 후에 제출된 서면의 기재는 상고이유를 보충하는 범위에서)를 판단한다. <br /> 1.  검사의 상고이유에 대하여 <br /> 가.  대상 공소사실의 요지<br /> 피고인 1(이하 제1항에서는 ‘피고인’이라고만 한다)은 서울 관악구 (이하 생략)에 있는 ‘(상호 생략)병원’(이하 ‘이 사건 병원’이라 한다)의 대표자인 원장으로서, 2015. 5. 13.경 이 사건 병원에서, 의사인 피고인이 단독으로 이○호에 대한 ‘인공 고관절 반치환 수술’(이하 대상 공소사실에 포함된 수술을 통틀어 ‘이 사건 수술’이라 한다)을 시행한 것처럼 피해자 국민건강보험공단에 이○호에 대한 요양급여비용을 청구하였다. 그러나 사실, 위 이○호에 대한 수술은 마취의 공소외 1이 마취주사를 놓아 이○호의 하반신을 마취시킨 후, 피고인이 수술 부위를 절개하고 의료용 절삭기로 골반의 고관절 부위를 둥글게 절단하고, 의사가 아닌 공소외 2가 이○호의 대퇴골 골수공간에 의료용 드릴을 밀어 넣어 공간을 만든 후 인공 고관절을 끼워 넣는 등 수술의 주요 부분을 시술한 것이었다.<br /> 그럼에도 피고인은 위와 같이 피해자 국민건강보험공단 소속의 성명불상 담당 직원을 기망하여 이에 속은 피해자 국민건강보험공단으로부터 2015. 7. 9.경 요양급여비용 명목으로 4,331,520원을 교부받은 것을 비롯하여 그때부터 2019. 5. 22.경까지 위와 같은 방법으로 제1심판결 별지 범죄일람표(2) 기재와 같이 총 23회에 걸쳐 합계 95,388,620원을 교부받아 편취하였다.<br /> <br /> 나.  원심의 판단<br /> 원심은 다음과 같은 이유로, 피고인에게 피해자 국민건강보험공단을 기망하여 요양급여비용을 편취한다는 고의가 있었다는 점이 합리적 의심의 여지가 없을 정도로 증명되었다고 보기 어렵다고 보아, 대상 공소사실을 무죄로 판단하였다.<br /> 1) 공소외 2가 이 사건 수술에서 담당하였던 행위는 리트렉터(수술 부위를 벌려 주는 수술용 도구)를 잡거나 임팩터[인공관절이 손상되지 않도록 인공관절에 연결하여 말렛(인공관절을 뼈에 심을 때 타격하는 망치와 같은 수술용 도구)으로 타격할 수 있도록 하는 수술용 도구]를 잡아주는 등 극히 일부의 진료보조행위에 그쳤다.<br /> 2) 그 외 이 사건 수술에서의 주된 의료행위는 모두 피고인이 직접 시행한 것으로 보이고, 달리 공소외 2가 주된 의료행위의 전부 또는 일부를 담당하였다고 단정할 증거는 부족하다.<br /> 3) 이 사건과 같이 수술 과정에서 의사가 아닌 자가 극히 일부의 진료보조행위만을 담당한 경우는 의사가 아닌 자가 직접 피부 절개나 봉합 등 수술의 주된 의료행위의 전부 또는 일부를 수행한 경우와 비교하여 무면허 의료행위의 성격이나 중요성, 전체 의료행위에서 차지하는 비중 등에 상당한 차이가 있다. 공소외 2가 이 사건 수술 도중 일부 진료보조행위를 수행하였다는 사정만으로 곧바로 해당 수술에 대하여 요양급여비용을 청구한 피고인에게 어떠한 편취의 고의가 있다고 단정하기 어렵다.<br /> <br /> 다.  대법원의 판단<br /> 원심의 판단은 받아들이기 어렵다. 이유는 다음과 같다.<br /> 1) 관련 법리<br /> <u>헌법은 국민의 보건에 관한 국가적 보호의무를 선언하고 있고(제36조 제3항), 국민건강보험은 이를 실현하기 위해 피보험자인 국민이 납부하는 기여금 형태의 보험료와 국고부담을 재원으로 하여 국민 보건에 관하여 발생하는 사회적 위험을 보험의 방식으로 대처하는 일종의 사회보험이다. 이에 따라 국민건강보험법은, 국민의 질병ㆍ부상에 대한 예방ㆍ진단ㆍ치료ㆍ재활과 출산ㆍ사망 및 건강증진에 대하여 보험급여를 실시함으로써 국민보건 향상과 사회보장 증진에 이바지함을 목적으로 하면서(제1조), 공법인인 국민건강보험공단을 단일의 보험자로 설립하고(제13조), 의료법에 따라 개설된 의료기관만을 요양기관으로 건강보험제도 내에 편입시킨 다음 이들로 하여금 요양급여를 실시하게 하고(제42조), 요양급여 실시에 따른 비용 중 공단부담금에 해당하는 부분에 대해서는 요양기관이 직접 국민건강보험공단을 상대로 ‘요양급여비용’을 청구하도록 규정하고 있다(제44조 제1항, 제47조 제1항 </u>).<br /> <u>의료인이 아니면 누구든지 의료행위를 할 수 없고 의료인도 면허된 것 이외의 의료행위를 할 수 없으며[<a href="#AJAX" class="link" data-ls-nm="의료법" onclick="javascript:fncPrecJoPop(208468,'0027','00','0001','0000','00','0000','20191024');">구 의료법(2019. 8. 27. 법률 제16555호로 개정되기 전의 것, 이하 ‘구 의료법’이라 한다) 제27조 제1항</a> 본문], 이를 위반한 사람은 형사처벌을 받는다(<a href="#AJAX" class="link" data-ls-nm="의료법" data-full-text="구 의료법(2019. 8. 27. 법률 제16555호로 개정되기 전의 것)" onclick="javascript:fncPrecJoPop(208468,'0087','00','0002','0002','00','0000','20191024');">구 의료법 제87조 제2항 제2호</a>). 또한 영리를 목적으로 의사가 아닌 사람이 의료행위를 업으로 할 경우에는「<a href="#AJAX" class="link" data-ls-nm="보건범죄단속에관한특별조치법" onclick="javascript:fncPrecJoPop(136678,'0005','00','0000','0001','00','0000','20150513');">보건범죄 단속에 관한 특별조치법」 제5조 제1호</a>에 따라 가중된 형사처벌을 받는다. 의료법이 의료인의 자격을 엄격히 제한하면서 의료인이 아닌 사람은 의료행위를 할 수 없도록 하고 있는 취지는, 의료행위가 고도의 전문적 지식과 경험을 필요로 함과 동시에 사람의 생명ㆍ신체 또는 일반 공중위생과 밀접하고 중대한 관계에 있다는 점을 고려하여, 의료인이 아닌 사람이 의료행위를 함으로써 생길 수 있는 사람의 생명ㆍ신체나 일반 공중위생에 발생할 수 있는 위험을 방지하여 궁극적으로 국민의 건강을 보호하고 증진하고자 하는 데 있다</u>(<a href="#AJAX" onclick="javascript:showCase('2007도5531');">대법원 2009. 5. 14. 선고 2007도5531 판결</a> 등 참조).<br /> <u>이와 같은 국민건강보험의 사회보험적 성격, 국민건강보험법의 입법 목적 및 요양급여비용 지급 요건 및 절차, 무면허 의료행위에 대한 법적 규율 및 그 취지 등을 종합하여 보면, 원칙적으로 의료기관이 요양급여 실시에 따라 국민건강보험공단을 상대로 요양급여비용을 청구하려면 그 요양급여가 의료법에 따라 개설된 의료기관 내에서 실시되어야 할 뿐만 아니라 개별 요양급여 행위도 의료법에 따른 적법한 의료행위여야 한다고 봄이 타당하다. 따라서 의료기관에서 의료인이 아닌 사람이 의료행위를 한 경우에는 그 의료기관은 국민건강보험법상 요양급여비용을 적법하게 지급받을 자격이 없고, 이는 의료기관에서 의료인이 아닌 사람이 의료인과 함께 의료행위를 한 경우에도 마찬가지이다</u>.<br /> <u>나아가 의료기관에서 의료인이 아닌 사람이 의료인과 함께 의료행위를 하였음에도, 의료기관의 대표자 등이 이러한 사실을 숨긴 채 마치 의료인이 적법하게 의료행위를 한 것처럼 국민건강보험공단에 그 부분 의료행위에 관한 요양급여비용까지 지급을 청구하는 것은 국민건강보험공단으로 하여금 요양급여비용 지급에 관한 의사결정에 착오를 일으키게 하는 것으로서 사기죄의 기망행위에 해당하고, 이러한 기망행위에 의하여 국민건강보험공단으로부터 요양급여비용을 지급받을 경우에는 그 부분 요양급여비용에 관한 사기죄가 성립한다. 또한 의료기관의 대표자 등이 이러한 사정을 알고도 미필적으로라도 이를 용인하였다면 사기죄에서의 고의도 있다고 보아야 한다</u>.<br /> 2) 판단<br /> 가) 원심판결 이유와 적법하게 채택된 증거에 따르면, 의사인 피고인이 이 사건 병원에서 이 사건 수술을 하면서 의사가 아닌 공소외 2로 하여금 수술 도구인 리트렉터를 이용하여 수술 부위를 잡아 벌리고 인공관절에 임팩터를 연결한 뒤 피고인이 말렛으로 임팩터를 쳐서 인공관절을 삽입할 때 임팩터를 잡아주도록 하는 등의 방법으로 위 수술에 참여하게 한 사실, 이 사건 병원의 대표자인 피고인은 피해자 국민건강보험공단에 이와 같은 공소외 2의 의료행위 사실을 숨긴 채 그러한 의료행위에 관한 요양급여비용까지 지급을 청구하였고, 이를 알지 못한 피해자 국민건강보험공단으로부터 제1심판결 별지 범죄일람표(2) 기재와 같이 요양급여비용을 교부받은 사실을 알 수 있다.<br /> 나) 위 사실관계를 앞서 본 법리에 비추어 살펴본다. 의사인 피고인이 의료인이 아닌 공소외 2와 함께 이 사건 병원에서 이 사건 수술을 한 이상 이 사건 병원은 이 사건 수술에 관한 요양급여비용의 경우 이를 적법하게 지급받을 수 없다. 그러나 이 사건 병원의 대표자인 피고인은 이러한 사실을 숨긴 채 마치 적법하게 의료행위가 이루어진 것처럼 피해자 국민건강보험공단에 이 사건 수술에 관한 요양급여비용을 청구하였다. 이러한 청구행위는 피해자 국민건강보험공단으로 하여금 요양급여비용 지급에 관한 의사결정에 착오를 일으키게 하는 것으로 사기죄의 기망행위에 해당하고, 피고인이 이러한 기망행위로 피해자 국민건강보험공단으로부터 이 사건 수술에 관한 요양급여비용을 교부받은 부분은 사기죄가 성립한다. 다만 공소외 2는 이 사건 수술 자체에만 가담하였으므로, 그 부분 수술 이외의 입원비, 약제비, 검사비 등과 관련한 요양급여에 대하여는 사기죄가 성립한다고 보기 어렵다. 한편 피고인의 직업 및 경력, 범행 경위 및 동기, 행위 양태 등 객관적 사정을 종합해 보면, 피고인에게 이러한 요양급여비용 편취의 고의도 있었다고 봄이 타당하다.<br /> 다) 그런데도 원심은 판시와 같은 이유만으로 피고인에게 피해자 국민건강보험공단을 기망하여 요양급여비용을 편취한다는 고의가 있었다는 점이 합리적 의심의 여지가 없을 정도로 증명되었다고 보기 어렵다고 보아, 이 사건 수술에 관한 요양급여비용 부분 공소사실까지 무죄로 판단하였다. 이러한 원심의 판단에는 논리와 경험의 법칙을 위반하여 자유심증주의의 한계를 벗어나거나 무면허 의료행위 관련 요양급여비용 편취에 의한 사기죄의 성립 등에 관한 법리를 오해하여 필요한 심리를 다하지 아니함으로써 판결에 영향을 미친 잘못이 있다. 이를 지적하는 검사의 상고이유 주장은 이유 있다.<br /> <br /> 2.  피고인 1의 상고이유에 대하여<br /> 원심은 판시와 같은 이유로 피고인 1에 대한 공소사실(무죄 및 이유무죄 부분 제외)을 유죄로 판단하였다. 원심판결 이유를 관련 법리와 적법하게 채택된 증거에 비추어 살펴보면, 원심의 판단에 필요한 심리를 다하지 아니한 채 논리와 경험의 법칙을 위반하여 자유심증주의의 한계를 벗어난 잘못이 없다.<br /> <br /> 3.  피고인 2의 상고이유에 대하여<br /> 원심은 판시와 같은 이유로 피고인 2에 대한 공소사실을 유죄로 판단한 제1심판결을 그대로 유지하였다. 원심판결 이유를 관련 법리와 적법하게 채택된 증거에 비추어 살펴보면, 원심의 판단에 필요한 심리를 다하지 아니한 채 논리와 경험의 법칙을 위반하여 자유심증주의의 한계를 벗어나거나 의료법 위반죄의 성립 및 추징금 산정에 관한 법리를 오해하고 판단을 누락한 잘못이 없다.<br /> <br /> 4.  피고인 3의 상고이유에 대하여<br /> 원심은 판시와 같은 이유로 피고인 3에 대한 공소사실을 유죄로 판단한 제1심판결을 그대로 유지하였다. 원심판결 이유를 관련 법리와 적법하게 채택된 증거에 비추어 살펴보면, 원심의 판단에 논리와 경험의 법칙을 위반하여 자유심증주의의 한계를 벗어나거나 의료법 위반죄의 성립에 관한 법리를 오해한 잘못이 없다.<br /> <br /> 5.  파기의 범위<br /> 원심판결 중 피고인 1에 대한 사기의 점 중 대상 공소사실에 관한 무죄 부분은 위와 같은 이유로 파기되어야 하는데, 위 파기 부분은 ‘상소불가분의 원칙에 의하여 상고심에 이심되었으나 사실상 심판대상에서 이탈된 제1심판결 별지 범죄일람표(5) 기재 무죄 부분’과 포괄일죄의 관계에 있으므로, 위 무죄 부분도 파기되어야 한다. 또한 원심에서 무죄로 판단한 피고인 1에 대한 사기 부분은 나머지 유죄 부분과 <a href="#AJAX" class="link" data-ls-nm="형법" onclick="javascript:fncPrecJoPop(165506,'0037','00','0000','0000','00','0000','20150513');">형법 제37조</a> 전단의 경합범 관계에 있어 원심이 하나의 형을 선고하여야 하므로, 원심판결 중 피고인 1에 대한 유죄 부분도 전부 파기되어야 한다. 한편 위 유죄 부분을 위와 같은 이유로 파기하는 이상 이와 각 포괄일죄 관계에 있는 이유무죄 부분도 함께 파기되어야 한다. 결국 원심판결 중 피고인 1에 대한 부분은 전부 파기되어야 한다.<br /> <br /> 6.  결론<br /> 원심판결 중 피고인 1에 대한 부분을 파기하고, 이 부분 사건을 다시 심리ㆍ판단하도록 원심법원에 환송하며, 피고인 2, 피고인 3의 상고를 모두 기각하기로 하여, 관여 대법관의 일치된 의견으로 주문과 같이 판결한다.<br /><br /></p>
+          <div style="text-align:center">
+           대법관 신숙희(재판장) 천대엽(주심) 서경환 마용주 
+          </div>
+          <p></p> 
+          <input type="hidden" id="fPrecSeq" name="fPrecSeq" value="626251" /> 
+         </div> 
+        </div> 
+       </div> 
+      </div> 
+      <!--/ contentBody --> 
+     </div> 
+     <!--/ cont --> 
+    </div> 
+    <!--/ viewContents --> 
+   </div> 
+   <!--/ viewContainer --> 
+  </div> 
+  <!--/ viewWrap --> 
+  <!--  본문 법령링크 --> 
+  <div id="lsOutPutDivWrite" class="layerPop"> 
+   <div class="inner"> 
+    <strong class="tit">저장</strong> 
+    <div id="lsOutPutLayer" class="cont"></div> 
+    <div class="btnBottom right"> 
+     <button class="btn btnWhite btnSm" type="button" onclick="fn_layer_close(this)">취소</button> 
+     <button class="btn btnInBlue btnSm" type="button" id="aBtnOutPutSave" onclick="beforeSavePrint(); fn_layer_close(this); return false;">저장</button> 
+    </div> 
+    <a id="maClsBtn" href="javascript:void(0)" onclick="fn_layer_close(this)">닫기</a> 
+   </div> 
+  </div> 
+  <!-- 첨부파일 다운로드 팝업 --> 
+  <div id="attFlListLayer" class="layerPop"> 
+   <div class="inner"> 
+    <strong class="tit">첨부 파일 다운로드</strong> 
+    <!-- cont --> 
+    <div class="cont"> 
+     <!-- listTable --> 
+     <div class="listTable responsive"> 
+      <table> 
+       <caption>
+        첨부파일 다운로드 리스트
+       </caption> 
+       <colgroup> 
+        <col style="width: auto" /> 
+       </colgroup> 
+       <thead> 
+        <tr> 
+         <th scope="col">목록</th> 
+        </tr> 
+       </thead> 
+       <tbody> 
+        <tr style="width:auto;text-align:center;"> 
+         <td> <b>첨부파일이 존재하지 않습니다.</b> </td> 
+        </tr> 
+       </tbody> 
+      </table> 
+     </div> 
+     <!--// listTable --> 
+    </div> 
+    <div class="btnBottom right"> 
+     <button class="btn btnInBlue btnSm" type="button" onclick="fn_layer_close(this)">닫기</button> 
+    </div> 
+    <a href="javascript:void(0)" onclick="fn_layer_close(this)">닫기</a> 
+   </div> 
+  </div> 
+  <!-- // 본문저장 팝업 --> 
+  <div id="precSaveLayer" class="layerPop"> 
+   <script type="text/javascript">
+    fn_darkImage(document.body.classList.contains('dark'));
+</script> 
+   <div class="inner" style="width: 450px;"> 
+    <strong class="tit">저장</strong> 
+    <form id="outPutFrm" method="post" action="#"> 
+     <input type="hidden" id="outPutPrecSeq" name="precSeq" value="" /> 
+     <input type="hidden" id="outPutChrClsCd" name="chrClsCd" value="" /> 
+     <input type="hidden" id="joAllCheck" name="joAllCheck" value="" /> 
+     <input type="hidden" id="conJo" name="conJo" value="" /> 
+     <input type="hidden" id="custom" name="custom" value="" /> 
+     <input type="hidden" id="preview" name="preview" value="" /> 
+     <input type="hidden" id="selectedTrialContents" name="selectedTrialContents" value="" /> 
+     <div class="cont" tabindex="0" style="max-height: 481.391px;"> 
+      <!-- viewerSave --> 
+      <div class="viewerSave"> 
+       <!-- tabWrap --> 
+       <div class="tabWrap sub"> 
+        <!-- tabBtn --> 
+        <div class="tabBtn"> 
+         <div class="swiper-wrapper"> 
+          <a href="" class="swiper-slide curr" title="선택됨">범위설정</a> 
+          <a href="" class="swiper-slide">용지/폰트 설정</a> 
+         </div> 
+        </div> 
+        <!--// tabBtn --> 
+        <!-- tabBox --> 
+        <div class="tabBox"> 
+         <!-- 범위설정 --> 
+         <div style="">
+          <h4 class="blind">범위설정</h4> 
+          <section> 
+           <div class="inctn1" id="lsOutBdyUl1" style="height: 180px;"> 
+            <ul> 
+             <li> <input type="checkbox" class="dep1" checked="checked" id="joCheckBox" onclick="checkTryCatch(this.checked,'joNo');" /> <label for="joCheckBox">본문</label> </li> 
+             <li class="dem"> 
+              <div id="outPutJoListDiv"> 
+              </div> </li> 
+            </ul> 
+           </div> 
+          </section> 
+         </div> 
+         <!-- // 범위설정 --> 
+         <!-- 용지/폰트 설정 --> 
+         <div style="display: none;">
+          <h4 class="blind">용지/폰트 설정</h4> 
+          <section> 
+           <strong class="title">폰트설정</strong> 
+           <!-- formItem --> 
+           <div class="formItem"> 
+            <label for="evtNmFont">판례명</label> 
+            <select title="판례명 폰트설정" id="evtNmFont" name="evtNmFont" data-radio-disabled="fileType3 fileType4"> <option value="goThic" selected="selected">견고딕</option> <option value="smyoungjo">신명조</option> </select> 
+           </div> 
+           <!-- // formItem --> 
+           <!-- formItem --> 
+           <div class="formItem"> 
+            <label for="precCtsFont">판례내용</label> 
+            <select title="판례내용 폰트설정" id="precCtsFont" name="precCtsFont" data-radio-disabled="fileType3 fileType4"> <option value="smyoungjo" selected="selected">신명조</option> <option value="goThic">견고딕</option> </select> 
+           </div> 
+           <!-- // formItem --> 
+           <!-- formItem --> 
+           <div class="formItem"> 
+            <label for="fontSet03">판례내용 글자크기</label> 
+            <select title="판례내용 글자크기 설정" id="precCtsSize" name="precCtsSize"> <option value="10" selected="selected">10pt</option> <option value="12">12pt</option> </select> 
+           </div> 
+           <!-- // formItem --> 
+          </section> 
+          <section> 
+           <strong class="title">여백설정 <span>(단위 : mm)</span></strong> 
+           <div class="paddingSet"> 
+            <span class="checked case"> <input type="radio" name="spaceCls" id="spaceCls1" value="2" checked="" /> <label for="spaceCls1"> <img src="/LSW/assets/images/viewer/img-printSet-01.svg" alt="탑20mm, 오른쪽15mm, 바닥15mm, 왼쪽15mm으로 여백설정" /> </label> </span> 
+            <span class="checked case"> <input type="radio" name="spaceCls" id="spaceCls2" value="1" /> <label for="spaceCls2"> <img src="/LSW/assets/images/viewer/img-printSet-02.svg" alt="탑25mm, 오른쪽15mm, 바닥20mm, 왼쪽15mm으로 여백설정" /> </label> </span> 
+            <span class="checked case"> <input type="radio" name="spaceCls" id="spaceCls3" value="0" /> <label for="spaceCls3"> <img src="/LSW/assets/images/viewer/img-printSet-03.svg" alt="탑30mm, 오른쪽20mm, 바닥25mm, 왼쪽20mm으로 여백설정" /> </label> </span> 
+           </div> 
+          </section> 
+         </div> 
+         <!-- // 용지/폰트 설정 --> 
+        </div> 
+        <!-- // tabBox --> 
+       </div> 
+       <!-- // tabWrap --> 
+       <!-- 파일형식 (공통) --> 
+       <section> 
+        <strong class="title">파일형식</strong> 
+        <!-- radioFunc --> 
+        <div class="radioFunc caseTab"> 
+         <input type="hidden" id="docClsSelectBox" value="hwp" /> 
+         <span class="checked case"> <input type="radio" value="hwp" name="fileType" id="FileSaveHwp" onclick="hwpNoticeImgDp(this);" checked="" /> <label for="FileSaveHwp">HWP</label> </span> 
+         <span class="checked case"> <input type="radio" value="hwpx" name="fileType" id="FileSaveHwpx" onclick="hwpNoticeImgDp(this);" /> <label for="FileSaveHwpx">HWPX</label> </span> 
+         <span class="checked case"> <input type="radio" value="pdf" name="fileType" id="FileSavePdf" onclick="hwpNoticeImgDp(this);" /> <label for="FileSavePdf">PDF</label> </span> 
+         <span class="checked case"> <input type="radio" value="doc" name="fileType" id="FileSaveDoc" onclick="hwpNoticeImgDp(this);" /> <label for="FileSaveDoc">DOC</label> </span> 
+         <ul class="dotList"> 
+          <li id="hwpNoticeImg" data-radio="fileType1 fileType2" style="">아래한글 사용자는 최신버전을 업그레이드하십시오</li> 
+          <li><a href="javascript:void(0);" onclick="openScrollPop('noticeInfoP.do?searchKeyword=&amp;pageIndex=3&amp;brdSeq=1935033',590,510); return false;" class="dotLink">프로그램 내려받기(한글 버전별 링크)</a></li> 
+          <li id="fontNoticeImg" data-radio="fileType3 fileType4" style="display: none;">용지/폰트 설정을 지원하지 않습니다.</li> 
+         </ul> 
+        </div> 
+        <!-- // radioFunc --> 
+        <script>
+                    $(function () {
+                        $('input[type="radio"][value^="fileType"]').on('change', function () {
+                            const val = $(this).val();
+                            $('[data-radio-disabled]').prop('disabled', false);
+                            $('[data-radio-disabled~="' + val + '"]').prop('disabled', true);
+                        });
+                    });
+                </script> 
+       </section> 
+       <!-- // 파일형식 (공통) --> 
+      </div> 
+      <!-- // viewerSave --> 
+     </div> 
+     <!-- btnBottom --> 
+    </form> 
+    <div class="btnBottom right"> 
+     <button class="btn btnWhite btnSm" type="button" onclick="fn_layer_close(this)">취소</button> 
+     <button class="btn btnInBlue btnSm" type="button" onclick="beforeSavePrint(); return false;">저장</button> 
+    </div> 
+    <!--// btnBottom --> 
+    <a href="javascript:void(0)" onclick="fn_layer_close(this)">닫기</a> 
+   </div> 
+  </div> 
+  <!-- 화면내검색 레이어 //--> 
+  <!-- 인쇄 layer --> 
+  <!-- 화면내 검색 layer --> 
+  <script type="text/javaScript" language="javascript" defer="defer">
+<!--
+$(document).ready(function()
+{
+    // 화면내 검색 Layer의 별표본문내용 체크박스 Click Event
+    $("#bdySearchLayer").delegate("input:checkbox[id=selectSearchByl]", "click", function(e) {
+        isBylChkChg = true;
+    });
+});
+//-->
+</script> 
+  <div id="bdySearchLayer" class="layerPop on" style="display: none;"> 
+   <div class="inner" style="width: 450px;"> 
+    <strong class="tit">화면 내 검색</strong> 
+    <!-- cont --> 
+    <div class="cont" tabindex="0" style="max-height: 185.5px;"> 
+     <!-- lsBodySearch --> 
+     <div class="lsBodySearch"> 
+      <!-- listTop --> 
+      <div class="listTop"> 
+       <!-- left --> 
+       <div class="left"> 
+        <!-- checkboxWrap --> 
+        <div class="checkboxWrap"> 
+         <div class="checkbox"> 
+          <input type="radio" id="preBtn" name="srcBtn" class="radio" value="1" /> 
+          <label for="preBtn">위로</label> 
+         </div> 
+         <div class="checkbox"> 
+          <input type="radio" id="nextBtn" name="srcBtn" class="radio" value="2" checked="checked" /> 
+          <label for="nextBtn">아래로</label> 
+         </div> 
+        </div> 
+        <!-- // checkboxWrap --> 
+       </div> 
+       <!--// left --> 
+       <!-- right --> 
+       <!--// right --> 
+      </div> 
+      <!--// listTop --> 
+      <div class="formItem"> 
+       <!-- formItem --> 
+       <div class="withBtn"> 
+        <input type="text" title="검색어" placeholder="화면 내 검색어를 입력하세요" id="bdySearch" name="bdySearch" onkeypress="if(event.keyCode==13){enterBdySearch(event,document.getElementsByName('srcBtn'));return false;}" /> 
+        <button type="button" class="btn" href="javascript:void(0);" onclick="window.bdySearch(document.getElementsByName('srcBtn'));return false;">검색</button> 
+       </div> 
+      </div> 
+      <!-- // formItem --> 
+      <!-- btnLabel --> 
+      <ul class="btnLabel noLink" id="bdyKeyVal"> 
+      </ul> 
+      <!--// btnLabel --> 
+     </div> 
+     <!-- // lsBodySearch --> 
+    </div> 
+    <!-- // cont --> 
+    <a class="clsBtn" href="javascript:void(0)" onclick="fn_layer_close(this)">닫기</a> 
+   </div> 
+  </div> 
+  <!-- 화면내 layer //--> 
+  <!-- 본문 검색 후 조문 출력 layer --> 
+  <div id="divSearchLayer" class="layerPop"> 
+   <div class="inner"> 
+    <strong class="tit">화면 내 검색결과</strong> 
+    <div class="cont"> 
+     <div class="listTable responsive" id="searchList"></div> 
+    </div> 
+    <div class="btnBottom right"> 
+     <button class="btn btnInBlue btnSm clsBtn" type="button" onclick="fn_layer_close(this)">닫기</button> 
+    </div> 
+    <a href="javascript:void(0)" onclick="fn_layer_close(this)">닫기</a> 
+   </div> 
+  </div> 
+  <!-- 본문 검색 후 조문 출력 layer //--> 
+  <!-- Wide 목록저장 layer --> 
+  <div class="layerPop layerType" id="listSaveLayer"> 
+   <div class="inner"> 
+    <div class="cont"> 
+     <form id="saveForm" name="saveForm" target="_self" action="#"> 
+      <input type="image" title="전송" style="display:none;" alt="전송" /> 
+      <input type="hidden" name="save" value="save" /> 
+      <input type="hidden" id="saveTabMenuId" name="tabMenuId" /> 
+      <input type="hidden" id="saveQuery" name="query" /> 
+      <input type="hidden" id="savePg" name="pg" /> 
+      <input type="hidden" id="saveOutmax" name="outmax" /> 
+      <input type="hidden" id="saveSelSort" name="selSort" /> 
+      <input type="hidden" id="saveTabMenuIdx" name="tabMenuIdx" /> 
+      <input type="hidden" id="saveSubMenuId" name="subMenuId" /> 
+      <input type="hidden" id="lsAstMode2" name="lsAstMode" value="1" />
+      <label for="lsAstMode2" class="blind">모드</label> 
+      <input type="hidden" id="saveWhole" name="saveTarget" value="whole" />
+      <label for="saveWhole" class="blind">전체저장</label> 
+      <input type="hidden" id="saveSection" name="section" /> 
+      <input type="hidden" id="saveCmt" name="cmt" /> 
+      <input type="hidden" id="saveDeccType" name="deccType" /> 
+      <div class="typeBox"> 
+       <!-- checkboxWrap --> 
+       <div class="checkboxWrap caseCol"> 
+        <div class="checkbox"> 
+         <input type="radio" id="saveListXLS" name="saveExt" value="xls" checked="checked" /> 
+         <label for="saveListXLS">XLS(엑셀)</label> 
+        </div> 
+        <div class="checkbox"> 
+         <input type="radio" id="saveListTXT" name="saveExt" value="txt" /> 
+         <label for="saveListTXT">TXT(텍스트)</label> 
+        </div> 
+       </div> 
+       <!-- // checkboxWrap --> 
+      </div> 
+      <div id="inputContainer" style="display:none;"></div> 
+     </form> 
+    </div> 
+    <div class="btnBottom right"> 
+     <button type="button" class="btn btnSm btnWhite clsBtn" onclick="fn_layer_close(this);">취소</button> 
+     <button type="button" class="btn btnSm btnInBlue" onclick="submitListSave();return false;">저장</button> 
+    </div> 
+   </div> 
+  </div> 
+  <!-- Wide 목록저장 layer //--> 
+  <!-- 법령 조문 목록저장 layer --> 
+  <div class="layerPop layerType" id="joListSaveLayer"> 
+   <div class="inner"> 
+    <div class="cont"> 
+     <form id="joSaveForm" name="joSaveForm" target="_self" action="#"> 
+      <input type="image" title="전송" style="display:none;" alt="전송" /> 
+      <input type="hidden" name="save" value="save" /> 
+      <input type="hidden" id="lsAstMode3" name="lsAstMode" value="1" /> 
+      <input type="hidden" id="saveWhole2" name="saveTarget" value="whole" /> 
+      <div class="typeBox"> 
+       <!-- checkboxWrap --> 
+       <div class="checkboxWrap caseCol"> 
+        <div class="checkbox"> 
+         <input type="radio" id="saveJoListXLS" name="saveExt" value="xls" checked="checked" /> 
+         <label for="saveJoListXLS">XLS(엑셀)</label> 
+        </div> 
+        <div class="checkbox"> 
+         <input type="radio" id="saveJoListTXT" name="saveExt" value="txt" /> 
+         <label for="saveJoListTXT">TXT(텍스트)</label> 
+        </div> 
+        <div class="checkbox"> 
+         <input type="radio" id="saveHWPList" name="saveExt" value="hwp" /> 
+         <label for="saveHWPList">한글(본문)</label> 
+        </div> 
+       </div> 
+      </div> 
+     </form> 
+    </div> 
+    <!-- // checkboxWrap --> 
+    <div class="btnBottom right"> 
+     <button type="button" class="btn btnSm btnWhite clsBtn" onclick="fn_layer_close(this)">취소</button> 
+     <button type="button" class="btn btnSm btnInBlue" onclick="submitJoListSave();return false;">저장</button> 
+    </div> 
+   </div> 
+  </div> 
+  <!-- 법령 조문 목록저장 layer //--> 
+  <!-- 법령 조문 본문 저장 layer --> 
+  <div class="layerPop layerType" id="joInfoSaveLayer"> 
+   <div class="inner"> 
+    <div class="cont"> 
+     <form id="joInfoSaveForm" name="joInfoSaveForm" target="_self" action="#"> 
+      <input type="image" title="전송" alt="전송" style="display:none;" /> 
+      <div class="typeBox"> 
+       <!-- checkboxWrap --> 
+       <div class="checkboxWrap caseCol"> 
+        <div class="checkbox"> 
+         <input type="radio" name="saveExt" id="joDocSelectIdHWP" value="hwp" checked="" /> 
+         <label for="joDocSelectIdHWP">HWP(한글)</label> 
+        </div> 
+        <div class="checkbox"> 
+         <input type="radio" name="saveExt" id="joDocSelectIdPDF" value="pdf" /> 
+         <label for="joDocSelectIdPDF">PDF</label> 
+        </div> 
+        <div class="checkbox"> 
+         <input type="radio" name="saveExt" id="joDocSelectIdDOC" value="doc" /> 
+         <label for="joDocSelectIdDOC">오피스(DOC)</label> 
+        </div> 
+       </div> 
+       <!-- // checkboxWrap --> 
+      </div> 
+     </form> 
+    </div> 
+    <div class="btnBottom right"> 
+     <button type="button" class="btn btnSm btnWhite clsBtn" onclick="fn_layer_close(this)">취소</button> 
+     <button type="button" class="btn btnSm btnInBlue" onclick="joBeforeSavePrint();return false;">저장</button> 
+    </div> 
+   </div> 
+  </div> 
+  <!-- 법령 조문 본문 저장 layer //--> 
+  <div class="layerPop layerType" id="htmlSaveLayer"> 
+   <div class="inner"> 
+    <div class="cont"> 
+     <form id="htmlsaveForm" name="htmlsaveForm" target="_self" action="#"> 
+      <fieldset> 
+       <legend>파일형식 선택</legend> 
+       <input type="image" title="전송" alt="전송" style="display:none;" /> 
+       <input type="hidden" name="save" value="save" /> 
+       <!-- id="save" --> 
+       <div class="contwrap" style="margin:1px 0;"> 
+        <div class="viewla"> 
+         <div class="ins"> 
+          <div class="inctn"> 
+           <ul> 
+            <li class="itit">파일형식</li> 
+            <li class="rdi"> <input type="radio" id="saveHtmlHTML" name="saveExt" class="radio" value="html" checked="checked" /><label for="saveHtmlHTML">HTML</label> <input type="radio" id="saveHtmlXLSb" name="saveExt" class="radio" value="xls" /><label for="saveHtmlXLSb">XLS(엑셀)</label> </li> 
+           </ul> 
+          </div> 
+         </div> 
+        </div> 
+       </div> 
+      </fieldset> 
+     </form> 
+    </div> 
+    <!-- button --> 
+    <div class="btnBottom right"> 
+     <button type="button" class="btn btnSm btnWhite clsBtn" onclick="fn_layer_close(this);">취소</button> 
+     <button type="button" class="btn btnSm btnInBlue" onclick="submitHtmlContent();return false;">저장</button> 
+    </div> 
+    <!-- button //--> 
+   </div> 
+  </div> 
+  <!-- 목록저장 layer //--> 
+  <!-- 신구조문 저장 layer --> 
+  <div class="layerPop layerType" id="newSaveLayer"> 
+   <div class="inner"> 
+    <div class="cont"> 
+     <form id="newSaveForm" name="newSaveForm" target="_self" action="#"> 
+      <input type="image" title="전송" alt="전송" style="display:none;" /> 
+      <input type="hidden" name="save" value="save" /> 
+      <div class="typeBox"> 
+       <!-- checkboxWrap --> 
+       <div class="checkboxWrap caseCol"> 
+        <div class="checkbox"> 
+         <input type="radio" name="newSaveExt" id="newSaveHTML" value="html" checked="" /> 
+         <label for="newSaveHTML">HTML</label> 
+        </div> 
+        <div class="checkbox"> 
+         <input type="radio" name="newSaveExt" id="newSaveHWP" value="hwp" /> 
+         <label for="newSaveHWP">HWP(한글)</label> 
+        </div> 
+        <div class="checkbox"> 
+         <input type="radio" name="newSaveExt" id="newSaveXLS" value="xls" /> 
+         <label for="newSaveXLS">XLS(엑셀)</label> 
+        </div> 
+        <div class="checkbox"> 
+         <input type="radio" name="newSaveExt" id="newSavePDF" value="pdf" /> 
+         <label for="newSavePDF">PDF</label> 
+        </div> 
+       </div> 
+       <!-- // checkboxWrap --> 
+      </div> 
+     </form> 
+    </div> 
+    <div class="btnBottom right"> 
+     <button type="button" class="btn btnSm btnWhite clsBtn" onclick="fn_layer_close(this);">취소</button> 
+     <button type="button" class="btn btnSm btnInBlue" onclick="submitNewContent();return false;">저장</button> 
+    </div> 
+   </div> 
+  </div> 
+  <!-- 신구조문저장 layer //--> 
+  <!-- 법령비교 저장 layer --> 
+  <div class="layerPop layerType" id="lawCompareSaveLayer"> 
+   <div class="inner"> 
+    <div class="cont"> 
+     <form id="lawCompareSaveForm" name="lawCompareSaveForm" target="_self" action="#"> 
+      <input type="image" title="전송" alt="전송" style="display:none;" /> 
+      <input type="hidden" name="save" value="save" /> 
+      <div class="typeBox"> 
+       <!-- checkboxWrap --> 
+       <div class="checkboxWrap caseCol"> 
+        <div class="checkbox"> 
+         <input type="radio" name="lawCmpSaveExt" id="lawCmpSaveHWP" class="lawCmpSaveExt" value="hwp" checked="" /> 
+         <label for="lawCmpSaveHWP">HWP(한글)</label> 
+        </div> 
+        <div class="checkbox"> 
+         <input type="radio" name="lawCmpSaveExt" id="lawCmpSavePDF" class="lawCmpSaveExt" value="pdf" /> 
+         <label for="lawCmpSavePDF">PDF</label> 
+        </div> 
+        <div class="checkbox"> 
+         <input type="radio" name="lawCmpSaveExt" id="lawCmpSaveDOC" class="lawCmpSaveExt" value="doc" /> 
+         <label for="lawCmpSaveDOC">오피스(DOC)</label> 
+        </div> 
+       </div> 
+       <!-- // checkboxWrap --> 
+      </div> 
+     </form> 
+    </div> 
+    <div class="btnBottom right"> 
+     <button type="button" class="btn btnSm btnWhite clsBtn" onclick="fn_layer_close(this);">취소</button> 
+     <button type="button" class="btn btnSm btnInBlue" onclick="submitLawCompareContent();return false;">저장</button> 
+    </div> 
+   </div> 
+  </div> 
+  <!-- 법령비교저장 layer //--> 
+  <!-- 본문 저장 layer --> 
+  <div class="layerPop layerType" id="infoSaveLayer"> 
+   <div class="inner"> 
+    <div class="cont"> 
+     <form id="infoSaveForm" name="infoSaveForm" target="_self" action="#"> 
+      <input type="image" title="전송" alt="전송" style="display:none;" /> 
+      <input type="hidden" name="save" value="save" /> 
+      <!-- checkboxWrap --> 
+      <div class="checkboxWrap caseCol"> 
+       <div class="checkbox"> 
+        <input type="radio" name="saveExt" id="saveHWP" value="hwp" checked="" /> 
+        <label for="saveHWP">HWP(한글)</label> 
+       </div> 
+       <div class="checkbox"> 
+        <input type="radio" name="saveExt" id="saveTXTb" value="txt" /> 
+        <label for="saveTXTb">TXT(텍스트)</label> 
+       </div> 
+      </div> 
+      <!-- // checkboxWrap --> 
+     </form> 
+    </div> 
+    <div class="btnBottom right"> 
+     <button type="button" class="btn btnSm btnWhite clsBtn" onclick="fn_layer_close(this);">취소</button> 
+     <button type="button" class="btn btnSm btnInBlue" onclick="submitContent();return false;">저장</button> 
+    </div> 
+   </div> 
+  </div> 
+  <!-- 본문 저장 layer //--> 
+  <!-- 전체 제개정이유 저장 layer --> 
+  <div class="layerPop layerType" id="lsRvsRsnInfoSaveLayer"> 
+   <div class="inner"> 
+    <div class="cont"> 
+     <form id="lsRvsRsnInfoSaveForm" name="lsRvsRsnInfoSaveForm" target="_self" action="#"> 
+      <input type="image" title="전송" alt="전송" style="display:none;" /> 
+      <input type="hidden" name="save" value="save" /> 
+      <input type="hidden" name="lsRvsGubun" value="" /> 
+      <!-- checkboxWrap --> 
+      <div class="checkboxWrap caseCol"> 
+       <div class="checkbox"> 
+        <input type="radio" id="saveRvsRsnHWP" name="saveExt" value="hwp" checked="checked" /> 
+        <label for="saveRvsRsnHWP">HWP(한글)</label> 
+       </div> 
+       <div class="checkbox"> 
+        <input type="radio" id="saveRvsRsnTXTb" name="saveExt" value="txt" /> 
+        <label for="saveRvsRsnTXTb">TXT(텍스트)</label> 
+       </div> 
+      </div> 
+      <!-- // checkboxWrap --> 
+     </form> 
+    </div> 
+    <div class="btnBottom right"> 
+     <button type="button" class="btn btnSm btnInBlue" onclick="submitRvsRsnContent();">저장</button> 
+     <button type="button" class="btn btnSm btnWhite clsBtn" onclick="SaveWindow.hideLsRvsRsnSave();">닫기</button> 
+    </div> 
+   </div> 
+  </div> 
+  <!-- 전체 제개정이유 저장 layer --> 
+  <!-- 학칙공단 제개정문 저장 layer --> 
+  <div class="layerPop layerType" id="schlRvsRsnSaveLayer"> 
+   <div class="inner"> 
+    <div class="cont"> 
+     <form id="schlPubRulSaveForm" name="schlPubRulSaveForm" target="_self" action="#"> 
+      <input type="image" title="전송" alt="전송" style="display:none;" /> 
+      <input type="hidden" name="save" value="save" /> 
+      <input type="hidden" id="seq" name="schlPubRulSeq" value="" /> 
+      <!-- checkboxWrap --> 
+      <div class="checkboxWrap caseCol"> 
+       <div class="checkbox"> 
+        <input type="radio" id="saveSchlHWP" name="saveExt" value="hwp" checked="checked" /> 
+        <label for="saveSchlHWP">HWP(한글)</label> 
+       </div> 
+       <div class="checkbox"> 
+        <input type="radio" id="saveSchlTXTb" name="saveExt" value="txt" /> 
+        <label for="saveSchlTXTb">TXT(텍스트)</label> 
+       </div> 
+      </div> 
+      <!-- // checkboxWrap --> 
+     </form> 
+    </div> 
+    <div class="btnBottom right"> 
+     <button type="button" class="btn btnSm btnInBlue" onclick="submitSchlPubRulContent();">저장</button> 
+     <button type="button" class="btn btnSm btnWhite clsBtn" onclick="SaveWindow.hideSchlPubRulRvsRsnSave();">닫기</button> 
+    </div> 
+   </div> 
+  </div> 
+  <!-- 학칙공단 제개정문 저장 layer //--> 
+  <!-- 영문 본문 저장 layer --> 
+  <div class="layerPop layerType" id="engInfoSaveLayer"> 
+   <div class="inner"> 
+    <div class="cont"> 
+     <form id="engInfoSaveForm" name="engInfoSaveForm" target="_self" action="#"> 
+      <input type="image" title="전송" alt="전송" style="display:none;" /> 
+      <input type="hidden" name="save" value="save" /> 
+      <!-- checkboxWrap --> 
+      <div class="checkboxWrap caseCol"> 
+       <div class="checkbox"> 
+        <input type="radio" id="docSelectIdHWP" name="docSelectId" class="radio" value="hwp" checked="checked" /> 
+        <label for="docSelectIdHWP">한글(HWP)</label> 
+       </div> 
+       <div class="checkbox"> 
+        <input type="radio" id="docSelectIdPDF" name="docSelectId" class="radio" value="pdf" /> 
+        <label for="docSelectIdPDF">PDF</label> 
+       </div> 
+       <div class="checkbox"> 
+        <input type="radio" id="docSelectIdDOC" name="docSelectId" class="radio" value="doc" /> 
+        <label for="docSelectIdDOC">오피스(DOC)</label> 
+       </div> 
+      </div> 
+      <!-- // checkboxWrap --> 
+     </form> 
+    </div> 
+    <div class="btnBottom right"> 
+     <button type="button" class="btn btnSm btnInBlue" onclick="engLsBeforeSavePrint();">저장</button> 
+     <button type="button" class="btn btnSm btnWhite clsBtn" onclick="SaveWindow.hideEngInfoSave();">닫기</button> 
+    </div> 
+   </div> 
+  </div> 
+  <!-- 영문 본문 저장 layer //--> 
+  <!-- 다국어 본문 저장 layer --> 
+  <div class="layerPop layerType" id="multiLingualActInfoSaveLayer"> 
+   <div class="inner"> 
+    <div class="cont"> 
+     <form id="multiLingualActInfoSaveForm" name="multiLingualActInfoSaveForm" target="_self" action="#"> 
+      <input type="image" title="전송" alt="전송" style="display:none;" /> 
+      <input type="hidden" name="save" value="save" /> 
+      <!-- checkboxWrap --> 
+      <div class="checkboxWrap caseCol"> 
+       <div class="checkbox"> 
+        <input type="radio" id="multiLsHwp" name="docSelectId" class="radio" value="hwp" checked="checked" /> 
+        <label for="multiLsHwp">한글(HWP)</label> 
+       </div> 
+       <div class="checkbox"> 
+        <input type="radio" id="multiLsPdf" name="docSelectId" class="radio" value="pdf" /> 
+        <label for="multiLsPdf">PDF</label> 
+       </div> 
+       <div class="checkbox"> 
+        <input type="radio" id="multiLsDoc" name="docSelectId" class="radio" value="doc" /> 
+        <label for="multiLsDoc">오피스(DOC)</label> 
+       </div> 
+      </div> 
+      <!-- // checkboxWrap --> 
+     </form> 
+    </div> 
+    <div class="btnBottom right"> 
+     <button type="button" class="btn btnSm btnInBlue" onclick="multiLingualActSavePrint();">저장</button> 
+     <button type="button" class="btn btnSm btnWhite clsBtn" onclick="SaveWindow.hideMultiLingualActInfoSave();">닫기</button> 
+    </div> 
+   </div> 
+  </div> 
+  <!-- 다국어 본문 저장 layer //--> 
+  <!-- 법령용어 저장 layer --> 
+  <div class="layerPop layerType" id="lsTrmInfoSaveLayer"> 
+   <div class="inner"> 
+    <div class="cont"> 
+     <form id="lsTrmInfoSaveForm" name="lsTrmInfoSaveForm" target="_self" action="#" onsubmit="return lsTrmBeforeSavePrint()"> 
+      <fieldset> 
+       <legend>파일형식 선택</legend> 
+       <input type="image" title="전송" alt="전송" style="display:none;" /> 
+       <input type="hidden" id="saveQuery" name="lsTrm" />
+       <label for="saveQuery" style="display:none">법령용어명</label> 
+       <input type="hidden" name="save" value="save" /> 
+       <!--  id="save" --> 
+       <!-- checkboxWrap --> 
+       <div class="checkboxWrap caseCol"> 
+        <div class="checkbox"> 
+         <input type="radio" id="lsTrmDocSelectIdHWP" name="lsTrmDocSelectId" class="radio" value="hwp" checked="checked" /> 
+         <label for="lsTrmDocSelectIdHWP">한글(HWP)</label> 
+        </div> 
+        <div class="checkbox"> 
+         <input type="radio" id="lsTrmDocSelectIdPDF" name="lsTrmDocSelectId" class="radio" value="pdf" /> 
+         <label for="lsTrmDocSelectIdPDF">PDF</label> 
+        </div> 
+       </div> 
+       <!-- // checkboxWrap --> 
+      </fieldset> 
+     </form> 
+    </div> 
+    <div class="btnBottom right"> 
+     <button type="button" class="btn btnSm btnInBlue" onclick="lsTrmBeforeSavePrint();">저장</button> 
+     <button type="button" class="btn btnSm btnWhite clsBtn" onclick="SaveWindow.hideInfoSaveNew();">닫기</button> 
+    </div> 
+   </div> 
+  </div> 
+  <!-- 법령용어 저장 layer TXT(텍스트) 저장 추가 //--> 
+  <!-- 법령용어 저장 layer --> 
+  <div class="layerPop layerType" id="lsTrmInfoSaveLayer2"> 
+   <div class="inner"> 
+    <div class="cont"> 
+     <form id="lsTrmInfoSaveForm2" name="lsTrmInfoSaveForm2" target="_self" action="#" onsubmit="return lsTrmBeforeSavePrint2()"> 
+      <input type="image" title="전송" alt="전송" style="display:none;" /> 
+      <input type="hidden" id="saveQuery1" name="lsTrm" />
+      <label for="saveQuery1" style="display:none">법령용어명</label> 
+      <input type="hidden" name="save" value="save" /> 
+      <!-- checkboxWrap --> 
+      <div class="checkboxWrap caseCol"> 
+       <div class="checkbox"> 
+        <input type="radio" id="lsTrmDocSelectIdHWP1" name="saveExt" class="radio" value="hwp" checked="checked" /> 
+        <label for="lsTrmDocSelectIdHWP1">한글(HWP)</label> 
+       </div> 
+       <div class="checkbox"> 
+        <input type="radio" id="lsTrmDocSelectIdTXT1" name="saveExt" class="radio" value="txt" /> 
+        <label for="lsTrmDocSelectIdTXT1">TXT(텍스트)</label> 
+       </div> 
+      </div> 
+      <!-- // checkboxWrap --> 
+     </form> 
+    </div> 
+    <div class="btnBottom right"> 
+     <button type="button" class="btn btnSm btnInBlue" onclick="lsTrmBeforeSavePrint2();">저장</button> 
+     <button type="button" class="btn btnSm btnWhite clsBtn" onclick="SaveWindow.hideInfoSaveNew();">닫기</button> 
+    </div> 
+   </div> 
+  </div> 
+  <!-- 법령용어 저장 layer layer TXT(텍스트) 저장 추가 //--> 
+  <!-- 3단비교  저장 layer --> 
+  <div class="layerPop layerType" id="thdCmpSaveLayer"> 
+   <div class="inner"> 
+    <div class="cont"> 
+     <form id="thdCmpSaveForm" name="thdCmpSaveForm" target="_self" action="#"> 
+      <fieldset> 
+       <legend>파일형식 선택</legend> 
+       <input type="image" title="전송" alt="전송" style="display:none;" /> 
+       <input type="hidden" name="save" value="save" /> 
+       <!-- id="save" --> 
+       <!-- checkboxWrap --> 
+       <div class="checkboxWrap caseCol"> 
+        <div class="checkbox"> 
+         <input type="radio" id="saveThdCmpHTML" name="saveExt" class="radio" value="html" checked="checked" />
+         <label for="saveThdCmpHTML">HTML</label> 
+        </div> 
+        <div class="checkbox"> 
+         <input type="radio" id="saveThdCmpHWP" name="saveExt" class="radio" value="hwp" />
+         <label for="saveThdCmpHWP">HWP(한글)</label> 
+        </div> 
+        <div class="checkbox"> 
+         <input type="radio" id="saveThdCmpXLSb" name="saveExt" class="radio" value="xls" />
+         <label for="saveThdCmpXLSb">XLS(엑셀)</label> 
+        </div> 
+       </div> 
+       <!-- // checkboxWrap --> 
+      </fieldset> 
+     </form> 
+    </div> 
+    <div class="btnBottom right"> 
+     <button type="button" class="btn btnSm btnInBlue" onclick="submitListSaveThdCmpPrc();return false;">저장</button> 
+     <button type="button" class="btn btnSm btnWhite clsBtn" onclick="SaveWindow.hideThdCmpSave();">닫기</button> 
+    </div> 
+   </div> 
+  </div> 
+  <!-- LUM 3단비교, 법령단위비교 저장 Layer --> 
+  <div class="layerPop layerType" id="thdCmpNewSaveLayer"> 
+   <div class="inner"> 
+    <div class="cont"> 
+     <form id="thdCmpNewSaveForm" name="thdCmpNewSaveForm" target="_self" action="#"> 
+      <input type="image" title="전송" alt="전송" style="display:none;" /> 
+      <input type="hidden" name="save" value="save" /> 
+      <input type="hidden" name="chrClsCd" value="010202" /> 
+      <!-- checkboxWrap --> 
+      <div class="checkboxWrap caseCol"> 
+       <div class="checkbox"> 
+        <input type="radio" id="saveThdCmpNewHTML" name="saveExt" value="html" checked="checked" /> 
+        <label for="saveThdCmpNewHTML">HTML</label> 
+       </div> 
+       <div class="checkbox"> 
+        <input type="radio" id="saveThdCmpNewHWP" name="saveExt" value="hwp" /> 
+        <label for="saveThdCmpNewHWP">HWP(한글)</label> 
+       </div> 
+       <div class="checkbox"> 
+        <input type="radio" id="saveThdCmpNewXLSb" name="saveExt" value="xls" /> 
+        <label for="saveThdCmpNewXLSb">XLS(엑셀)</label> 
+       </div> 
+       <div class="checkbox"> 
+        <input type="radio" id="saveThdCmpNewPDF" name="saveExt" value="pdf" /> 
+        <label for="saveThdCmpNewPDF">PDF</label> 
+       </div> 
+       <div class="checkbox"> 
+        <input type="radio" id="saveThdCmpDOC" name="saveExt" value="doc" /> 
+        <label for="saveThdCmpDOC">DOC</label> 
+       </div> 
+      </div> 
+      <!-- // checkboxWrap --> 
+     </form> 
+    </div> 
+    <div class="btnBottom right"> 
+     <button type="button" class="btn btnSm btnInBlue" onclick="submitListSaveLumThdCmpPrc();return false;">저장</button> 
+     <button type="button" class="btn btnSm btnWhite clsBtn" onclick="SaveWindow.hideThdCmpNewSave();">닫기</button> 
+    </div> 
+   </div> 
+  </div> 
+  <!-- 3단비교 임시 저장 layer --> 
+  <div class="layerPop layerType" id="thdCmpTmpSaveLayer"> 
+   <div class="inner"> 
+    <div class="cont"> 
+     <form id="thdCmpTmpSaveForm" name="thdCmpTmpSaveForm" target="_self" action="#"> 
+      <fieldset> 
+       <legend>파일형식 선택</legend> 
+       <input type="image" title="전송" alt="전송" style="display:none;" /> 
+       <input type="hidden" name="save" value="save" /> 
+       <!-- id="save" --> 
+       <div class="typeBox"> 
+        <!-- checkboxWrap --> 
+        <div class="checkboxWrap caseCol"> 
+         <div class="checkbox"> 
+          <input type="radio" name="saveExt" id="saveThdCmpTmpSaveHTML" checked="" value="html" /> 
+          <label for="fileRadio01">HTML</label> 
+         </div> 
+         <div class="checkbox"> 
+          <input type="radio" name="saveExt" id="saveThdCmpTmpSaveXLSb" value="xls" /> 
+          <label for="fileRadio02">XLS</label> 
+         </div> 
+         <div class="checkbox"> 
+          <input type="radio" name="saveExt" id="saveThdCmpTmpSaveHWP" value="hwp" /> 
+          <label for="fileRadio03">HWP</label> 
+         </div> 
+        </div> 
+        <!-- // checkboxWrap --> 
+        <div class="buttons"> 
+         <button type="button" class="btn btnSm btnWhite clsBtn" onclick="fn_layer_close(this);">취소</button> 
+         <button type="button" class="btn btnSm btnInBlue" onclick="submitListSaveThdCmpTmpPrc();return false;">저장</button> 
+        </div> 
+       </div> 
+      </fieldset> 
+     </form> 
+    </div> 
+    <div class="btnBottom right"> 
+     <button type="button" class="btn btnSm btnInBlue" onclick="submitListSaveThdCmpTmpPrc();return false;">저장</button> 
+     <button type="button" class="btn btnSm btnWhite clsBtn" onclick="fn_layer_close(this)">닫기</button> 
+    </div> 
+   </div> 
+  </div> 
+  <!-- 행정규칙 신구조문 저장 layer --> 
+  <div class="layerPop layerType" id="admRulOANSaveLayer" style="display:none"> 
+   <div class="inner"> 
+    <div class="cont"> 
+     <form id="admRulOANSaveForm" name="admRulOANSaveForm" target="_self" action="#"> 
+      <input type="image" title="전송" alt="전송" style="display:none;" /> 
+      <input type="hidden" name="save" value="save" /> 
+      <div class="typeBox"> 
+       <!-- checkboxWrap --> 
+       <div class="checkboxWrap caseCol"> 
+        <div class="checkbox"> 
+         <input type="radio" name="admRulOANSaveExt" id="admRulOANSaveHTML" checked="" value="html" /> 
+         <label for="admRulOANSaveHTML">HTML</label> 
+        </div> 
+        <div class="checkbox"> 
+         <input type="radio" name="admRulOANSaveExt" id="admRulOANSaveHWP" value="hwp" /> 
+         <label for="admRulOANSaveHWP">HWP(한글)</label> 
+        </div> 
+        <div class="checkbox"> 
+         <input type="radio" name="admRulOANSaveExt" id="admRulOANSaveXLS" value="xls" /> 
+         <label for="admRulOANSaveXLS">XLS(엑셀)</label> 
+        </div> 
+       </div> 
+       <!-- // checkboxWrap --> 
+      </div> 
+     </form> 
+    </div> 
+    <div class="btnBottom right"> 
+     <button type="button" class="btn btnSm btnInBlue" onclick="submitAdmRulOAN();return false;">저장</button> 
+     <button type="button" class="btn btnSm btnWhite clsBtn" onclick="SaveWindow.hideAdmRulOANSave();">닫기</button> 
+    </div> 
+   </div> 
+  </div> 
+  <!-- 행정규칙 신구조문저장 layer //--> 
+  <!-- 학칙규정 신구조문 저장 layer --> 
+  <div class="layerPop layerType" id="schlPubRulOANSaveLayer"> 
+   <div class="inner"> 
+    <div class="cont"> 
+     <form id="schlPubRulOANSaveForm" name="schlPubRulOANSaveForm" target="_self" action="#"> 
+      <input type="image" title="전송" alt="전송" style="display:none;" /> 
+      <input type="hidden" name="save" value="save" /> 
+      <!-- checkboxWrap --> 
+      <div class="checkboxWrap caseCol"> 
+       <div class="checkbox"> 
+        <input type="radio" id="schlPubRulOANSaveHTML" name="schlPubRulOANSaveExt" value="html" checked="" /> 
+        <label for="schlPubRulOANSaveHTML">HTML</label> 
+       </div> 
+       <div class="checkbox"> 
+        <input type="radio" id="schlPubRulOANSaveHWP" name="schlPubRulOANSaveExt" value="hwp" /> 
+        <label for="schlPubRulOANSaveHWP">HWP(한글)</label> 
+       </div> 
+       <div class="checkbox"> 
+        <input type="radio" id="schlPubRulOANSaveXLS" name="schlPubRulOANSaveExt" value="xls" /> 
+        <label for="schlPubRulOANSaveXLS">XLS(엑셀)</label> 
+       </div> 
+      </div> 
+      <!-- // checkboxWrap --> 
+     </form> 
+    </div> 
+    <div class="btnBottom right"> 
+     <button type="button" class="btn btnSm btnInBlue" onclick="submitSchlPubRulOAN(); return false;">저장</button> 
+     <button type="button" class="btn btnSm btnWhite clsBtn" onclick="SaveWindow.hideSchlPubRulOANSave();">닫기</button> 
+    </div> 
+   </div> 
+  </div> 
+  <!-- 학칙규정 신구조문저장 layer //--> 
+  <!-- 일괄 저장 layer --> 
+  <div class="layerPop layerType" id="bulkSaveLayer"> 
+   <div class="inner"> 
+    <div class="cont"> 
+     <form id="bulkSaveForm" name="bulkSaveForm" target="_self" action="#"> 
+      <input type="image" title="전송" alt="전송" style="display:none;" /> 
+      <input type="hidden" name="save" value="save" /> 
+      <div class="typeBox"> 
+       <!-- checkboxWrap --> 
+       <div class="checkboxWrap caseCol"> 
+        <div class="checkbox"> 
+         <input type="radio" name="newBulkSaveExt" id="newBulkSaveHWP" checked="" value="hwp" /> 
+         <label for="newBulkSaveHWP">HWP</label> 
+        </div> 
+        <div class="checkbox"> 
+         <input type="radio" name="newBulkSaveExt" id="newBulkSaveHWPX" value="hwpx" /> 
+         <label for="newBulkSaveHWPX">HWPX</label> 
+        </div> 
+        <div class="checkbox"> 
+         <input type="radio" name="newBulkSaveExt" id="newBulkSavePDF" value="pdf" /> 
+         <label for="newBulkSavePDF">PDF</label> 
+        </div> 
+        <div class="checkbox"> 
+         <input type="radio" name="newBulkSaveExt" id="newBulkSaveDOC" value="doc" /> 
+         <label for="newBulkSaveDOC">DOC</label> 
+        </div> 
+       </div> 
+      </div> 
+     </form> 
+    </div> 
+    <!-- // checkboxWrap --> 
+    <div class="btnBottom right"> 
+     <button type="button" class="btn btnSm btnInBlue" onclick="submitBulkSave();">저장</button> 
+     <button type="button" class="btn btnSm btnWhite clsBtn" onclick="fn_layer_close(this);">닫기</button> 
+    </div> 
+   </div> 
+  </div> 
+  <!-- 화면내검색 레이어 //-->   
+  <script type="text/javascript" src="/LSW/assets/js/common/hrefRemove.js"></script>  
+ </body>
+</html>

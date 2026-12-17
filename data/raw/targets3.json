@@ -1,0 +1,426 @@
+[
+ {
+  "category": "family",
+  "seq": "619391"
+ },
+ {
+  "category": "family",
+  "seq": "622343"
+ },
+ {
+  "category": "family",
+  "seq": "622301"
+ },
+ {
+  "category": "family",
+  "seq": "625383"
+ },
+ {
+  "category": "family",
+  "seq": "615747"
+ },
+ {
+  "category": "family",
+  "seq": "623947"
+ },
+ {
+  "category": "family",
+  "seq": "622293"
+ },
+ {
+  "category": "family",
+  "seq": "615877"
+ },
+ {
+  "category": "family",
+  "seq": "622355"
+ },
+ {
+  "category": "family",
+  "seq": "239085"
+ },
+ {
+  "category": "family",
+  "seq": "619389"
+ },
+ {
+  "category": "family",
+  "seq": "623987"
+ },
+ {
+  "category": "family",
+  "seq": "241539"
+ },
+ {
+  "category": "family",
+  "seq": "609345"
+ },
+ {
+  "category": "family",
+  "seq": "622117"
+ },
+ {
+  "category": "family",
+  "seq": "242057"
+ },
+ {
+  "category": "family",
+  "seq": "239121"
+ },
+ {
+  "category": "family",
+  "seq": "608249"
+ },
+ {
+  "category": "family",
+  "seq": "622365"
+ },
+ {
+  "category": "family",
+  "seq": "613229"
+ },
+ {
+  "category": "family",
+  "seq": "226935"
+ },
+ {
+  "category": "family",
+  "seq": "234387"
+ },
+ {
+  "category": "estate",
+  "seq": "626293"
+ },
+ {
+  "category": "estate",
+  "seq": "624937"
+ },
+ {
+  "category": "estate",
+  "seq": "622957"
+ },
+ {
+  "category": "estate",
+  "seq": "606345"
+ },
+ {
+  "category": "estate",
+  "seq": "626297"
+ },
+ {
+  "category": "estate",
+  "seq": "623933"
+ },
+ {
+  "category": "estate",
+  "seq": "619335"
+ },
+ {
+  "category": "estate",
+  "seq": "622331"
+ },
+ {
+  "category": "estate",
+  "seq": "624939"
+ },
+ {
+  "category": "estate",
+  "seq": "623979"
+ },
+ {
+  "category": "estate",
+  "seq": "234367"
+ },
+ {
+  "category": "estate",
+  "seq": "625383"
+ },
+ {
+  "category": "estate",
+  "seq": "625367"
+ },
+ {
+  "category": "estate",
+  "seq": "624487"
+ },
+ {
+  "category": "labor",
+  "seq": "617207"
+ },
+ {
+  "category": "labor",
+  "seq": "622355"
+ },
+ {
+  "category": "labor",
+  "seq": "617185"
+ },
+ {
+  "category": "labor",
+  "seq": "624107"
+ },
+ {
+  "category": "labor",
+  "seq": "622125"
+ },
+ {
+  "category": "labor",
+  "seq": "145447"
+ },
+ {
+  "category": "labor",
+  "seq": "616647"
+ },
+ {
+  "category": "labor",
+  "seq": "617205"
+ },
+ {
+  "category": "labor",
+  "seq": "608353"
+ },
+ {
+  "category": "labor",
+  "seq": "607545"
+ },
+ {
+  "category": "labor",
+  "seq": "618565"
+ },
+ {
+  "category": "labor",
+  "seq": "616695"
+ },
+ {
+  "category": "labor",
+  "seq": "615825"
+ },
+ {
+  "category": "labor",
+  "seq": "139679"
+ },
+ {
+  "category": "traffic",
+  "seq": "626269"
+ },
+ {
+  "category": "traffic",
+  "seq": "626313"
+ },
+ {
+  "category": "traffic",
+  "seq": "626241"
+ },
+ {
+  "category": "traffic",
+  "seq": "606737"
+ },
+ {
+  "category": "traffic",
+  "seq": "624103"
+ },
+ {
+  "category": "traffic",
+  "seq": "612943"
+ },
+ {
+  "category": "traffic",
+  "seq": "622291"
+ },
+ {
+  "category": "traffic",
+  "seq": "618563"
+ },
+ {
+  "category": "traffic",
+  "seq": "613331"
+ },
+ {
+  "category": "traffic",
+  "seq": "624935"
+ },
+ {
+  "category": "traffic",
+  "seq": "626281"
+ },
+ {
+  "category": "traffic",
+  "seq": "622953"
+ },
+ {
+  "category": "build",
+  "seq": "618271"
+ },
+ {
+  "category": "build",
+  "seq": "625383"
+ },
+ {
+  "category": "build",
+  "seq": "612903"
+ },
+ {
+  "category": "build",
+  "seq": "623979"
+ },
+ {
+  "category": "build",
+  "seq": "616595"
+ },
+ {
+  "category": "build",
+  "seq": "624487"
+ },
+ {
+  "category": "build",
+  "seq": "612007"
+ },
+ {
+  "category": "build",
+  "seq": "606545"
+ },
+ {
+  "category": "build",
+  "seq": "619323"
+ },
+ {
+  "category": "build",
+  "seq": "622865"
+ },
+ {
+  "category": "admin",
+  "seq": "614459"
+ },
+ {
+  "category": "admin",
+  "seq": "625383"
+ },
+ {
+  "category": "admin",
+  "seq": "622835"
+ },
+ {
+  "category": "admin",
+  "seq": "625393"
+ },
+ {
+  "category": "admin",
+  "seq": "616623"
+ },
+ {
+  "category": "admin",
+  "seq": "616647"
+ },
+ {
+  "category": "admin",
+  "seq": "626309"
+ },
+ {
+  "category": "admin",
+  "seq": "624103"
+ },
+ {
+  "category": "admin",
+  "seq": "624105"
+ },
+ {
+  "category": "admin",
+  "seq": "622343"
+ },
+ {
+  "category": "admin",
+  "seq": "619479"
+ },
+ {
+  "category": "admin",
+  "seq": "616691"
+ },
+ {
+  "category": "civil",
+  "seq": "612041"
+ },
+ {
+  "category": "civil",
+  "seq": "626297"
+ },
+ {
+  "category": "civil",
+  "seq": "625389"
+ },
+ {
+  "category": "civil",
+  "seq": "622291"
+ },
+ {
+  "category": "civil",
+  "seq": "622303"
+ },
+ {
+  "category": "civil",
+  "seq": "622957"
+ },
+ {
+  "category": "civil",
+  "seq": "614459"
+ },
+ {
+  "category": "civil",
+  "seq": "625383"
+ },
+ {
+  "category": "civil",
+  "seq": "618271"
+ },
+ {
+  "category": "civil",
+  "seq": "622293"
+ },
+ {
+  "category": "criminal",
+  "seq": "612943"
+ },
+ {
+  "category": "criminal",
+  "seq": "624541"
+ },
+ {
+  "category": "criminal",
+  "seq": "622125"
+ },
+ {
+  "category": "criminal",
+  "seq": "624557"
+ },
+ {
+  "category": "criminal",
+  "seq": "623975"
+ },
+ {
+  "category": "criminal",
+  "seq": "623987"
+ },
+ {
+  "category": "criminal",
+  "seq": "616715"
+ },
+ {
+  "category": "criminal",
+  "seq": "618465"
+ },
+ {
+  "category": "criminal",
+  "seq": "622349"
+ },
+ {
+  "category": "criminal",
+  "seq": "607555"
+ },
+ {
+  "category": "criminal",
+  "seq": "613041"
+ },
+ {
+  "category": "criminal",
+  "seq": "617193"
+ }
+]

@@ -1,0 +1,22 @@
+{
+  "name": "판례ON — 세상의 모든 사건·사고 판례를 한눈에",
+  "short_name": "판례ON",
+  "description": "사기·대여금·공사대금·전세보증금·산재·교통사고·이혼·행정처분까지 실제 공개 판례를 쉬운 요약과 만화로 보고, 내 사건 변론까지 준비하는 앱.",
+  "lang": "ko",
+  "dir": "ltr",
+  "start_url": "./?src=pwa",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#070d18",
+  "theme_color": "#070d18",
+  "orientation": "portrait",
+  "categories": ["legal", "education", "reference"],
+  "icons": [
+    { "src": "assets/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "assets/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "assets/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "변론 도우미", "short_name": "변론", "url": "./?tab=chat", "icons": [{ "src": "assets/icons/icon-192.png", "sizes": "192x192" }] }
+  ]
+}

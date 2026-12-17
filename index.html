@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=5">
+<title>판례ON — 세상의 모든 사건·사고 판례를 한눈에</title>
+<meta name="description" content="사기·대여금·공사대금·전세보증금·산재·교통사고·이혼·행정처분까지, 국가법령정보센터에 공개된 실제 판례를 쉬운 3줄 요약과 만화로 한눈에 보고 검색하는 앱.">
+<meta name="theme-color" content="#070d18">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="판례ON">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="assets/icons/icon-192.png">
+<link rel="apple-touch-icon" href="assets/icons/icon-192.png">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<div class="top">
+  <div class="brand"><span class="mark">⚖</span><span>판례<b class="on">ON</b></span></div>
+  <p class="sub">세상의 모든 사건·사고 판례를 한눈에</p>
+</div>
+
+<!-- ═══ 판례 찾기 ═══ -->
+<div id="view-feed" class="view">
+  <div class="sticky">
+    <div class="wrap">
+      <div class="searchbar">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#93a4c0" stroke-width="2.4"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
+        <input id="q" type="search" placeholder="사건명·사건번호·상황으로 검색 (예: 전세사기, 공사대금)" autocomplete="off" enterkeyhint="search">
+        <button class="clr" id="qClear" aria-label="검색어 지우기">✕</button>
+      </div>
+    </div>
+    <div class="chips" id="catChips"></div>
+    <div class="chips sub" id="vChips"></div>
+  </div>
+
+  <div class="wrap">
+    <div class="sect"><h2>🎨 만화로 보는 판례</h2><span>말풍선은 실제 판결 요지</span></div>
+    <div class="rail" id="rail"></div>
+
+    <div class="count" id="count"></div>
+    <div class="list" id="list"></div>
+    <button class="more" id="more" hidden>더 보기</button>
+
+    <div class="intro" style="margin-top:24px">
+      <h2>⚖️ 내 사건, 판례ON이 변론을 준비합니다</h2>
+      <p>상황을 한 줄 적어 주시면 실제 판례를 근거로 변론 포인트·상대방 반박·증거 목록까지 정리해 드립니다.</p>
+      <button class="btn gold" id="openChat" style="margin-top:11px">변론 도우미 시작하기</button>
+    </div>
+    <p class="note">모든 판례는 국가법령정보센터(law.go.kr)에 공개된 실제 판례입니다. 창작·각색된 사례는 없습니다.</p>
+  </div>
+</div>
+
+<!-- ═══ 변론 도우미 ═══ -->
+<div id="view-chat" class="view" hidden>
+  <div class="chatwrap">
+    <div class="intro">
+      <h2>⚖️ 내 사건 변론 도우미</h2>
+      <p>사건 상황을 적어 주세요. 판례ON이 실제 판례를 찾아 <b>유리한 주장 · 상대방 반박 · 증거 · 서식</b> 순서로 변론을 정리합니다.</p>
+    </div>
+    <div class="samples" id="samples">
+      <button class="chip" data-q="돈 빌려줬는데 안 갚아요">💰 돈 빌려줬는데 안 갚아요</button>
+      <button class="chip" data-q="공사 대금을 못 받았습니다">🏗️ 공사대금 못 받음</button>
+      <button class="chip" data-q="사다리에서 떨어졌는데 산재 되나요">👷 일하다 다쳤어요</button>
+      <button class="chip" data-q="전세 보증금을 못 받고 있어요">🏠 전세보증금 반환</button>
+      <button class="chip" data-q="교통사고 났는데 상대가 과실을 인정하지 않아요">🚗 교통사고 과실</button>
+      <button class="chip" data-q="이혼하면서 재산분할을 어떻게 해야 하나요">👪 이혼 재산분할</button>
+      <button class="chip" data-q="회사에서 부당해고를 당했어요">🧾 부당해고</button>
+      <button class="chip" data-q="영업정지 처분을 받았습니다">🏛️ 행정처분</button>
+    </div>
+
+    <div id="chatlog">
+      <div class="msg">
+        <div class="ava">⚖️</div>
+        <div class="bubble">
+          <h4>판례ON 변론 도우미</h4>
+          <p>의뢰인님, 어떤 일이 있었는지 편하게 적어 주세요. 법률 용어는 몰라도 됩니다.</p>
+          <p>“돈을 빌려줬는데 갚지 않는다”, “공사하고 대금을 못 받았다”처럼 그냥 상황만 적어 주시면 됩니다.</p>
+        </div>
+      </div>
+    </div>
+
+    <p class="disclaim">⚠️ 본 기능은 국가법령정보센터에 공개된 실제 판례를 매칭해 제공하는 <b>참고용 정리</b>이며, 정식 법률 자문·대리를 대신하지 않습니다. 실제 사건은 변호사와 상담하세요.</p>
+  </div>
+
+  <form class="chatbar" id="chatForm">
+    <div class="inner">
+      <input id="chatInput" type="text" placeholder="예: 공사하고 대금을 못 받았어요" autocomplete="off" enterkeyhint="send">
+      <button class="send" type="submit" aria-label="보내기">➤</button>
+    </div>
+  </form>
+</div>
+
+<!-- ═══ 탭바 ═══ -->
+<nav class="tabbar">
+  <button data-view="feed" class="on"><span class="ti">📚</span>판례 찾기</button>
+  <button data-view="chat"><span class="ti">⚖️</span>변론 도우미</button>
+</nav>
+
+<div class="modal" id="modal"></div>
+<script src="app.js"></script>
+</body>
+</html>
