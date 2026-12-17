@@ -252,6 +252,8 @@ FORM_Q2 = [
 
 
 def form_q(cat, name):
+    if cat == 'medical':          # 의료사고는 진료기록이 먼저
+        return FORM_Q['medical']
     for kw, q in FORM_Q2:
         if kw in (name or ""):
             return q
