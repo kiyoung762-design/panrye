@@ -830,48 +830,14 @@ def summary_of(cat, name, court, date, kind, kp, verdict, order_short, issues, h
     return [line1, line2, line3]
 
 
-def comic_of(cat, key_point, holding, verdict, order="", issues="", name="", full=""):
-    """만화 말풍선은 판결문이 아니라 '상황'과 '쉬운 결론'으로 만든다."""
-    return situation_of(cat, issues, holding, name, full), plain_verdict(verdict, order, cat)
+def comic_of(cat, key_point, holding, verdict, order="", issues="", name="", full="", cid=""):
+    """만화 말풍선 — 판결문이 아니라 양쪽 다툼 대화.
 
-
-def money_str(order):
-    m = re.search(r'(\d{1,3}(?:,\d{3})+|\d+)\s*원', order or '')
-    if not m:
-        return ''
-    n = int(m.group(1).replace(',', ''))
-    if n >= 100000000:
-        return ('%g억원' % round(n / 100000000, 1)) if n % 100000000 else '%d억원' % (n // 100000000)
-    if n >= 10000:
-        return '%s만원' % (('%g' % round(n / 10000, 1)).rstrip('0').rstrip('.'))
-    return '{:,}원'.format(n)
-
-
-def plain_verdict(verdict, order, cat):
-    """만화 하단 말풍선 — 주문 대신 쉬운 결론."""
-    o = order or ''
-    fine = re.search(r'벌금\s*([\d,]+)\s*원', o)
-    jail = re.search(r'(징역|금고)\s*([^\s,]{1,8})', o)
-    money = money_str(o)
-    if verdict == '유죄':
-        tail = ''
-        if jail:
-            tail = '징역 %s' % jail.group(2)
-        elif fine:
-            tail = '벌금 %s원' % fine.group(1)
-        return '법원 결론: 유죄! 처벌을 피하지 못했어요' + (' · ' + tail if tail else '')
-    if verdict == '무죄':
-        return '법원 결론: 무죄! 범죄가 증명되지 않았어요'
-    if verdict in ('인용', '일부인용'):
-        head = '법원 결론: 일부만 인정됐어요' if verdict == '일부인용' else '법원 결론: 이긴 쪽 손을 들어줬어요'
-        return head + (' · %s 배상' % money if money else '')
-    if verdict in ('파기·환송', '파기'):
-        return '법원 결론: 원심 판단을 뒤집고 다시 따져보게 했어요'
-    if verdict in ('상고기각', '항소기각', '청구기각', '기각'):
-        return '법원 결론: 청구가 받아들여지지 않았어요'
-    if verdict == '각하':
-        return '법원 결론: 소송 요건이 안 맞아 문을 닫았어요'
-    return '법원 결론: %s' % verdict
+    comic_a: 원고·피해자·신청인 측 주장 / comic_b: 피고·가해자·처분청 측 반박.
+    규칙은 tools/disputes.py 에 모여 있다."""
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import disputes
+    return disputes.dispute_of(cat, name, issues, holding, full, cid)
 
 
 def load_curated():
@@ -930,7 +896,7 @@ def main():
         auto = summary_of(cat, name, court, date, kind, kp, verdict, order_short, issues,
                           holding, r.get("full") or "", bsum)
         summary = cur.get("summary") or auto
-        a, b = comic_of(cat, kp, holding, verdict, order, issues, name, r.get("full") or "")
+        a, b = comic_of(cat, kp, holding, verdict, order, issues, name, r.get("full") or "", cid)
         snip = clean(re.sub(r"^\d+\.\s*", "", order_short or ""))
         if len(snip) < 24:
             snip = kp

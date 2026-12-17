@@ -5,7 +5,8 @@
 | `fetch_prec.py search` | 국가법령정보센터 판례 검색(`precSc.do`)을 분야별 키워드로 돌아 `data/raw/search_<분야>.json` 생성 |
 | `fetch_prec.py detail [N] [targets.json]` | 검색 결과의 `precSeq` 본문을 받아 `data/raw/prec_<seq>.json` 저장 (이미 받은 건 건너뜀) |
 | `pick_targets.py` / `pick_targets2.py` / `pick_targets3.py` | 검색 후보에서 카테고리별로 고르게 수집 대상 목록 생성 |
-| `build.py` | 원문에서 분야·결론 배지·쟁점·요약·말풍선·서식 검색어를 뽑아 가벼운 인덱스 `data/index.json`, 판례별 조각 `data/chunks/*.json`, `data/meta.json` 생성 |
+| `disputes.py` | 만화 말풍선(`comic_a` ↔ `comic_b`) — 분야·사건명·쟁점 키워드로 원고 측 주장 대 상대방 반박 다툼 대화 생성 |
+| `build.py` | 원문에서 분야·결론 배지·쟁점·요약·말풍선(`disputes.py`)·서식 검색어를 뽑아 가벼운 인덱스 `data/index.json`, 판례별 조각 `data/chunks/*.json`, `data/meta.json` 생성 |
 | `daily_expand.py` | 매일 확장(재개 가능): 후보 선별 → 본문 병렬 수집 → 조각 빌드 → (옵션) 푸시. `data/progress.json`에 목표 50,000건 대비 진행 기록 |
 | `test_split.py` | 조각 분할 구조 검수(목록·검색·필터·상세 지연 로딩·변론 도우미·PRO·출처, 콘솔 오류 0) |
 
