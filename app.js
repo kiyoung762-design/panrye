@@ -181,7 +181,7 @@ function renderFeed() {
   const items = filtered();
   const list = $('#list');
   const shown = items.slice(0, S.page * S.per);
-  $('#count').innerHTML = `<b>${items.length.toLocaleString()}</b> 건 · 실제 판례 원문 기준`;
+  $('#count').innerHTML = `<b>${items.length.toLocaleString()}</b> 건 · 국가법령정보센터(law.go.kr) 실제 판례 원문 기준`;
   list.innerHTML = shown.length
     ? shown.map(cardHTML).join('')
     : `<div class="empty"><b>해당하는 판례가 없습니다</b>검색어나 필터를 바꿔 보세요.</div>`;
@@ -370,9 +370,15 @@ async function openModal(id) {
 
       <div class="acts">
         <a class="btn gold" href="${form}" target="_blank" rel="noopener">📝 서식왕에서 「${esc(it.form_q)}」 찾기</a>
-        <a class="btn ghost" href="${esc(it.src)}" target="_blank" rel="noopener">🔗 국가법령정보센터에서 판례 원문 보기</a>
       </div>
-      <p class="note">표시된 사건번호·법원·선고일·판결요지는 국가법령정보센터에 공개된 실제 판례 원문에서 가져왔습니다. 개별 사안의 최종 판단은 변호사 상담을 권합니다.</p>
+
+      <div class="srcbox" data-case-no="${esc(it.case_no)}">
+        <div class="srcl"><span aria-hidden="true">🏛️</span><b>출처</b> 법제처 국가법령정보센터(law.go.kr) 공개 판례</div>
+        <p class="srcp">사건번호 <b>${esc(it.case_no)}</b> 기준 원문 확인 가능</p>
+        <a class="btn ghost" href="${esc(it.src)}" target="_blank" rel="noopener">🔗 국가법령정보센터에서 원문 보기</a>
+      </div>
+
+      <p class="note">요약·해설은 참고용입니다. 개별 사안의 최종 판단은 변호사 상담을 권합니다.</p>
     </div>
   </div>`;
   m.classList.add('on');

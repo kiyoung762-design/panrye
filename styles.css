@@ -36,6 +36,20 @@ img{display:block;max-width:100%}
 .brand .on{color:var(--gold);-webkit-text-fill-color:var(--gold)}
 .sub{margin:5px 0 0 39px;color:var(--muted);font-size:12.5px}
 
+/* ── 판례 출처 뱃지(헤더 아래) ──────────────── */
+.srcbadge{
+  display:inline-flex;max-width:100%;align-items:flex-start;gap:8px;margin:11px 0 1px;padding:8px 11px 9px;
+  border-radius:12px;background:rgba(246,189,74,.075);border:1px solid rgba(246,189,74,.24);
+  color:#e6edf9;text-decoration:none;-webkit-user-select:none;user-select:none;
+  transition:background .18s,border-color .18s;
+}
+.srcbadge:active{background:rgba(246,189,74,.13);border-color:rgba(246,189,74,.42)}
+.srcbadge .si{flex:none;font-size:12.5px;line-height:1.5;opacity:.95}
+.srcbadge .st{flex:1;min-width:0;font-size:11.5px;line-height:1.45;letter-spacing:-.01em;color:#c8d5e6;word-break:keep-all;overflow-wrap:anywhere}
+.srcbadge .st b{color:var(--gold);font-weight:800;margin-right:5px}
+.srcbadge .st em{display:block;font-style:normal;font-size:11px;color:#8fa2be;margin-top:1px;word-break:keep-all}
+.srcbadge .sgo{flex:none;font-size:12px;line-height:1.5;color:var(--gold);opacity:.7}
+
 /* ── sticky search ────────────────────── */
 .sticky{position:sticky;top:0;z-index:30;background:linear-gradient(180deg,rgba(7,13,24,.97) 65%,rgba(7,13,24,0));backdrop-filter:blur(10px);padding:8px 0 10px}
 .wrap{max-width:900px;margin:0 auto;padding:0 16px}
@@ -191,6 +205,15 @@ img{display:block;max-width:100%}
 .btn.ghost{background:rgba(255,255,255,.05);border:1px solid var(--line);color:#dbe5f4}
 .note{font-size:11px;color:#7e8ea9;line-height:1.55;margin:14px 0 0;text-align:center}
 
+/* ── 판례 상세 모달의 출처 박스 ────────────── */
+.srcbox{margin-top:20px;padding:12px 13px 13px;border-radius:13px;
+  background:rgba(246,189,74,.08);border:1px solid rgba(246,189,74,.28)}
+.srcbox .srcl{display:flex;align-items:flex-start;gap:6px;font-size:12px;line-height:1.45;color:#e6edf9;font-weight:600}
+.srcbox .srcl b{color:var(--gold);font-weight:800;flex:none}
+.srcbox .srcp{margin:5px 0 0;font-size:11.5px;line-height:1.55;color:#a7b8cf}
+.srcbox .srcp b{color:#e9f0fa;font-weight:700;font-variant-numeric:tabular-nums}
+.srcbox .btn{margin-top:10px;padding:11px;font-size:12.5px}
+
 /* ── chat ─────────────────────────────── */
 .chatwrap{max-width:900px;margin:0 auto;padding:0 16px 130px}
 .intro{background:linear-gradient(135deg,rgba(246,189,74,.13),rgba(246,189,74,.03));
@@ -250,8 +273,19 @@ img{display:block;max-width:100%}
 .tabbar .ti{font-size:18px;line-height:1}
 [hidden]{display:none !important}
 .view{animation:fade .2s ease}
-#view-feed{padding-bottom:72px}
+#view-feed{padding-bottom:6px}
 @keyframes fade{from{opacity:.3}to{opacity:1}}
+
+/* ── 푸터: 판례 출처·참고용 고지 ─────────────── */
+.appfoot{max-width:900px;margin:28px auto 0;padding:16px 20px calc(78px + env(safe-area-inset-bottom));
+  border-top:1px solid var(--line);text-align:center}
+#view-chat:not([hidden]) ~ .appfoot{padding-bottom:calc(150px + env(safe-area-inset-bottom))}
+.appfoot p{margin:0 0 5px;font-size:11px;line-height:1.6;color:#7e8ea9;word-break:keep-all}
+.appfoot .fsrc{font-size:11.5px;font-weight:750;color:#cfdaea;letter-spacing:-.01em}
+.appfoot .fsrc span{margin-right:3px}
+.appfoot .fnote{color:#8b9cb6}
+.appfoot .fwarn{color:#93a4c0}
+.appfoot .fmeta{margin:9px 0 0;font-size:10.5px;color:#5c6c85;letter-spacing:.02em}
 
 /* 변론 도우미 — 상황 카드·쟁점 표시 */
 .sitmeta{margin-top:8px;font-size:12.5px;line-height:1.55;color:#8fa3c2}
