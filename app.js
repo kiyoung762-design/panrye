@@ -24,7 +24,23 @@ const VGROUPS = [
 ];
 const VCLS = { 유죄: 'b-you', 무죄: 'b-mu', 인용: 'b-in', 기각: 'b-gi', 파기: 'b-pa', 각하: 'b-gak', 기타: 'b-etc' };
 
-const DATA_VER = '20261217-11';
+const DATA_VER = '20261217-12';
+const EV = {
+  criminal: ['진단서·상해 사진', '카카오톡·문자 대화 내역', '목격자 진술·연락처', '수사기관 접수·사건번호'],
+  civil: ['차용증·계약서 원본', '계좌이체 내역(거래명세)', '독촉 문자·내용증명', '보증인·증인 연락처'],
+  build: ['도급계약서·변경 합의서', '기성고 확인서·검수 조서', '현장 사진·시공 전후 기록', '하자 통지·보수 요구 문서'],
+  estate: ['임대차계약서·등기사항전부증명서', '보증금 이체 내역', '내용증명·해지 통지서', '전입세대·확정일자 확인'],
+  labor: ['근로계약서·급여명세서', '출퇴근·업무 지시 기록', '재해 경위서·진단서', '동료 진술·산재 신청서'],
+  traffic: ['교통사고 사실확인원', '블랙박스·CCTV 영상', '진단서·치료비 영수증', '보험사 접수번호·과실비율 심의'],
+  family: ['혼인관계증명서·가족관계증명서', '재산 목록·계좌 내역', '양육·교섭 관련 기록', '상담·폭력 신고 기록'],
+  admin: ['처분서 원본·송달 확인', '처분 사유 설명서', '행정심판·이의신청 접수증', '관련 고시·조례 사본']
+};
+const FORM = {
+  criminal: '고소장', civil: '지급명령신청서', build: '공사대금 청구서',
+  estate: '임대차보증금 반환 청구서', labor: '산업재해보험 청구서',
+  traffic: '교통사고 사실확인원', family: '이혼소장', admin: '행정심판청구서'
+};
+
 const S = { all: [], view: 'feed', cat: 'all', vg: 'all', q: '', page: 1, per: 24, featured: [] };
 const $ = (s, r) => (r || document).querySelector(s);
 const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
@@ -403,11 +419,13 @@ async function ask(text) {
 
   // ④ 증거 & 서식
   t = pushTyping(); await sleep(550); t.remove();
-  const ev = (top.evidence || []).map(e => `<li>${esc(e)}</li>`).join('');
+  const evList = (cat && EV[cat]) ? EV[cat] : (top.evidence || []);
+  const formQ = (cat && cat !== top.cat && FORM[cat]) ? FORM[cat] : top.form_q;
+  const ev = evList.map(e => `<li>${esc(e)}</li>`).join('');
   pushMsg(`<h4>③ 지금 챙겨야 할 증거 &amp; 바로 쓸 서식</h4>
     <ul>${ev || '<li>계약서·대화 내역·이체 내역 등 기본 자료</li>'}</ul>
     <p style="margin-top:8px">증거는 <b>시간순</b>으로 정리하고, 원본은 보관하면서 사본을 제출하세요.</p>
-    <a class="btn gold" style="margin-top:10px" href="${DOCUHUB + encodeURIComponent(top.form_q)}" target="_blank" rel="noopener">📝 서식왕에서 「${esc(top.form_q)}」 찾기</a>
+    <a class="btn gold" style="margin-top:10px" href="${DOCUHUB + encodeURIComponent(formQ)}" target="_blank" rel="noopener">📝 서식왕에서 「${esc(formQ)}」 찾기</a>
     <button class="btn ghost" style="margin-top:8px" data-id="${top.id}">📄 「${esc(top.case_no)}」 판례 원문·만화로 보기</button>`);
   scrollChat();
 }
