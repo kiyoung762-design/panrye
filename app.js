@@ -31,7 +31,7 @@ const VGROUPS = [
 ];
 const VCLS = { 유죄: 'b-you', 무죄: 'b-mu', 인용: 'b-in', 기각: 'b-gi', 파기: 'b-pa', 각하: 'b-gak', 기타: 'b-etc' };
 
-const DATA_VER = '20261218-03';
+const DATA_VER = '20261218-04';
 const EV = {
   criminal: ['진단서·상해 사진', '카카오톡·문자 대화 내역', '목격자 진술·연락처', '수사기관 접수·사건번호'],
   civil: ['차용증·계약서 원본', '계좌이체 내역(거래명세)', '독촉 문자·내용증명', '보증인·증인 연락처'],
@@ -108,6 +108,14 @@ async function load() {
   renderChips();
   renderFeed();
   renderRail();
+  renderMeta();
+}
+
+async function renderMeta() {
+  await ensureSit();
+  const el = $('#sitMeta');
+  const n = SIT.types.length, m = SIT.mods.length, c = n * m;
+  if (el) el.textContent = `상황 유형 ${n}가지 × 쟁점 변형 ${m}가지 = ${c.toLocaleString()}가지 변론 조합 · 실제 판례 ${S.all.length.toLocaleString()}건에서 근거를 찾습니다`;
 }
 
 function pickFeatured() {
@@ -480,8 +488,8 @@ function detect(text) {
   return { cat: best, kws, pre, neg };
 }
 
-function scoreItems(text, cat, kws, pre, neg) {
-  const tk = tokens(text).concat(kws);
+function scoreItems(text, cat, kws, pre, neg, extra) {
+  const tk = tokens(text).concat(kws).concat(extra || []);
   const scored = S.all.map(it => {
     let s = 0;
     if (cat && it.cat === cat) s += 9;
@@ -607,96 +615,160 @@ function pushTyping() {
   return m;
 }
 
+/* ── 상황별 변론 템플릿 (data/sit.json) ─────────────── */
+/* 서버 없이 브라우저에서 매칭한다. 상황 유형(types) × 쟁점 변형(mods) 조합. */
+let SIT = null;
+async function ensureSit() {
+  if (SIT) return SIT;
+  try {
+    const r = await fetch('data/sit.json?v=' + DATA_VER);
+    SIT = await r.json();
+  } catch (e) {
+    SIT = { types: [], mods: [], combos: 0, cats: {} };
+  }
+  return SIT;
+}
+const NQ = (s) => String(s || '').toLowerCase().replace(/\s+/g, '');
+/* 어디에나 나오는 흔한 낱말은 가볍게만 본다(예: '카톡', '피해') */
+const GENERIC_K = new Set(['카톡', '문자', '돈', '집', '사고', '계약', '보험', '회사', '피해',
+  '신고', '가족', '소송', '합의', '경찰', '이혼', '영상', '사진', '자료', '내용', '상대', '문제']);
+function sitMatch(q) {
+  const nq = NQ(q);
+  const tk = tokens(q);
+  const out = [];
+  for (const t of (SIT.types || [])) {
+    let s = 0, hit = 0, strong = 0;
+    for (const k of t.k) {
+      const kk = NQ(k);
+      if (kk.length < 2 || !nq.includes(kk)) continue;
+      if (GENERIC_K.has(kk)) { s += 3; hit++; }
+      else { s += 8 + Math.min(10, kk.length * 1.2); hit++; strong++; }
+    }
+    for (const w of tk) if (NQ(t.t).includes(w)) s += 3;
+    if (strong) s += 2;
+    if (s > 0) out.push({ t, s, strong });
+  }
+  out.sort((a, b) => b.s - a.s || b.strong - a.strong);
+  return out;
+}
+function modMatch(q) {
+  const s = String(q || '');
+  const out = [];
+  for (const m of (SIT.mods || [])) {
+    try { if (new RegExp(m.re).test(s)) out.push(m); } catch (e) { /* 잘못된 패턴은 건너뜀 */ }
+  }
+  return out;
+}
+const uniqList = (arr, cap) => {
+  const o = [];
+  for (const x of arr) {
+    const k = String(x).replace(/\s/g, '');
+    if (!k || o.some(y => String(y).replace(/\s/g, '') === k)) continue;
+    o.push(x);
+    if (cap && o.length >= cap) break;
+  }
+  return o;
+};
+
 async function ask(text) {
   const q = String(text || '').trim();
   if (!q) return;
   pushMsg(esc(q), true);
   $('#chatInput').value = '';
-  const { cat, kws, pre, neg } = detect(q);
-  const matches = scoreItems(q, cat, kws, pre, neg);
+  await ensureSit();
+  const det = detect(q);
+  const ranked = sitMatch(q);
+  const mods = modMatch(q).slice(0, 3);
+  const hit = ranked[0] && ranked[0].s >= 13 && ranked[0].strong ? ranked[0].t : null;
+  const cat = hit ? hit.cat : det.cat;
+  const extra = hit ? String(hit.q || '').split(/\s+/).filter(Boolean) : [];
+  const matches = scoreItems(q, cat, det.kws, det.pre, det.neg, extra);
 
   let t = pushTyping();
-  await sleep(500);
+  await sleep(450);
 
-  if (!matches.length) {
+  if (!hit && !matches.length) {
     t.remove();
     pushMsg(`<h4>세모판 변론 도우미</h4>
-      <p>말씀하신 사안과 딱 맞는 판례를 찾지 못했습니다. 사건 분야를 조금 더 구체적으로 알려 주세요.</p>
+      <p>말씀하신 사안을 바로 분류하지 못했습니다. 누가·무엇을·어떻게 했는지 조금만 더 적어 주세요.</p>
       <ul><li>예: “돈을 빌려줬는데 갚지 않아요”</li><li>예: “공사 대금을 못 받았습니다”</li><li>예: “일하다 다쳤는데 산재가 될까요”</li></ul>`);
     return;
   }
 
-  const top = matches[0];
-  t.remove();
-
-  // ① 어떤 판례와 유사한지
-  const cards = matches.map(it => `<button class="mcard" data-id="${it.id}">
+  // ── ① 어떤 상황으로 봤는지 + 유사 실제 판례
+  const top = matches[0] || null;
+  const cards = matches.slice(0, 3).map(it => `<button class="mcard" data-id="${it.id}">
       <img src="${sceneOf(it)}" alt="">
       <div class="t"><b>${esc(it.name)}</b><span>${esc(it.court)} · ${esc(it.case_no)} · ${esc(it.verdict)}</span></div>
     </button>`).join('');
-  pushMsg(`<h4>의뢰인님, 이 사안은 아래 실제 판례와 유사합니다</h4>
-    <p>「${esc(top.court)} ${esc(top.case_no)}」 판례가 말씀하신 상황과 가장 가깝습니다.${matches.length > 1 ? ` 함께 볼 만한 판례 ${matches.length - 1}건도 아래에 붙여 두었습니다.` : ''}</p>
+  t.remove();
+  pushMsg(`<h4>${hit ? '이렇게 정리했습니다' : '비슷한 실제 판례를 찾았습니다'}</h4>
+    ${hit ? `<p class="sitchip">📌 <b>${esc(hit.t)}</b></p>` : ''}
+    <p>${hit ? `「${esc(hit.t)}」 상황으로 보고 <b>변론 포인트 · 예상 반박 · 증거</b>를 짜 봤습니다.` : '말씀하신 사안과 가까운 판례로 변론을 정리했습니다.'}
+    ${top ? `<br>가장 가까운 판례는 「${esc(top.court)} ${esc(top.case_no)}」입니다.` : ''}</p>
     ${cards}`);
+  await sleep(600);
+
+  // 상세 본문(있으면 실제 판단 문장 인용)
+  let full = null;
+  if (top) {
+    try {
+      const r = await fetch(`data/p/${top.id}.json?v=${DATA_VER}`);
+      full = await r.json();
+    } catch (e) { /* 오프라인이면 요약본으로 */ }
+  }
+  const holdTxt = (full && full.holding) || (top ? top.kw : '');
+  const issTxt = (full && full.issues) || (top ? top.key_point : '');
+
+  // ── ② 변론 포인트
+  t = pushTyping(); await sleep(520); t.remove();
+  const points = [];
+  if (hit) points.push(...hit.p);
+  for (const m of mods) points.push(...(m.p || []));
+  if (!hit && top) {
+    const hs = sentences(holdTxt, 2, MARK_POS);
+    if (hs[0]) points.push(`내 편에 유리한 판시 — ${hs[0]}`);
+    if (hs[1]) points.push(`한 번 더 밀어붙일 근거 — ${hs[1]}`);
+    if (top.key_point) points.push(`이 사건의 핵심 쟁점 — ${top.key_point}`);
+  }
+  if (top) points.push(`법원이 내린 결론 — ${top.verdict}${top.key_point ? ` (쟁점: ${top.key_point})` : ''}`);
+  pushMsg(`<h4>① 법정 변론 포인트</h4>
+    ${mods.length ? `<p class="modline">🔎 함께 살핀 쟁점: ${mods.map(m => `<b>${esc(m.t)}</b>`).join(' · ')}</p>` : ''}
+    <ul>${uniqList(points, 6).map(x => `<li>${esc(x)}</li>`).join('')}</ul>`);
   await sleep(650);
 
-  // 상세 본문(있으면 더 정확한 문장 인용)
-  let full = null;
-  try {
-    const r = await fetch(`data/p/${top.id}.json`);
-    full = await r.json();
-  } catch (e) { /* 오프라인이면 요약본으로 */ }
-  const holdTxt = (full && full.holding) || top.kw;
-  const issTxt = (full && full.issues) || top.key_point;
-
-  // ② 변론 포인트
-  const holdS = sentences(holdTxt, 2, MARK_POS);
-  const issueS = sentences(issTxt, 1);
-  t = pushTyping(); await sleep(600); t.remove();
-  const seenKey = [];
-  const uniq = [];
-  const addPoint = (label, txt) => {
-    if (!txt) return;
-    const k = String(txt).replace(/\s/g, '').slice(0, 26);
-    if (seenKey.some(x => x === k)) return;
-    seenKey.push(k);
-    uniq.push(`<li><b>${label}</b> — ${esc(txt)}</li>`);
-  };
-  addPoint('내 편에 유리한 판시', holdS[0]);
-  addPoint('한 번 더 밀어붙일 근거', holdS[1]);
-  addPoint('이 사건의 핵심 쟁점', top.key_point);
-  uniq.push(`<li><b>법원이 내린 결론</b> — ${esc(top.verdict)}</li>`);
-  pushMsg(`<h4>① 법정 변론 포인트</h4><ul>${uniq.join('')}</ul>`);
-  await sleep(700);
-
-  // ③ 반박 & 대응
-  t = pushTyping(); await sleep(650); t.remove();
-  const issDup = String(issueS[0] || '').replace(/\s/g, '').slice(0, 26) ===
-                 String(holdS[0] || '').replace(/\s/g, '').slice(0, 26);
-  const rebut = issDup
-    ? '사실관계가 다르고 증거가 부족하다고 다투거나, 상대방에게도 책임이 있다고 맞설 수 있습니다.'
-    : `“${esc(issueS[0] || top.key_point)}” 같은 점을 문제 삼으며, 사실관계가 다르다고 다툴 수 있습니다.`;
+  // ── ③ 상대방 예상 반박 & 대응
+  t = pushTyping(); await sleep(560); t.remove();
+  const rSay = hit ? hit.r[0] : '';
+  const rAns = hit ? hit.r[1] : '';
+  const modR = mods.map(m => m.r).filter(Boolean);
+  const law = (top && (sentences(holdTxt, 1, MARK_POS)[0] || top.key_point)) || '';
   pushMsg(`<h4>② 상대방 예상 반박 &amp; 대응</h4>
-    <p><b>상대방은 이렇게 나올 수 있습니다.</b> ${issDup ? '' : ''}${rebut}</p>
-    <p><b>대응 논리.</b> 위 판례는 같은 쟁점에서 “${esc((issDup ? (holdS[1] || holdS[0]) : holdS[0]) || top.key_point)}”라고 판단했습니다. 같은 사실관계라면 이 법리를 그대로 원용할 수 있습니다.</p>
+    ${rSay ? `<p><b>상대는 이렇게 나옵니다.</b> ${esc(rSay)}</p><p><b>이렇게 받아치세요.</b> ${esc(rAns)}</p>` : ''}
+    ${law ? `<p><b>판례가 뒷받침합니다.</b> ${top ? `「${esc(top.court)} ${esc(top.case_no)}」는 “${esc(String(law).slice(0, 150))}”라고 판단했습니다.` : esc(law)}</p>` : ''}
+    ${modR.map(x => `<p>➕ ${esc(x)}</p>`).join('')}
     ${matches[1] ? `<p><b>보강 판례.</b> 「${esc(matches[1].court)} ${esc(matches[1].case_no)}」도 함께 인용하면 주장이 단단해집니다.</p>` : ''}`);
-  await sleep(700);
+  await sleep(650);
 
-  // ④ 증거 & 서식
-  t = pushTyping(); await sleep(550); t.remove();
-  const evp = evPlan(q, cat, top);
-  const formQ = (cat && cat !== top.cat && FORM[cat]) ? FORM[cat] : top.form_q;
-  const ev = evp.base.map(e => `<li>${esc(e)}</li>`).join('');
+  // ── ④ 증거 & 서식
+  t = pushTyping(); await sleep(500); t.remove();
+  const evp = evPlan(q, cat, top || { evidence: [] });
+  const formQ = (hit && hit.f) ? hit.f : (cat && FORM[cat] ? FORM[cat] : (top ? top.form_q : '고소장'));
+  const extraEv = hit ? hit.e : [];
+  const modEv = mods.flatMap(m => m.e || []);
+  const ev = uniqList([...extraEv, ...evp.base, ...modEv], 7);
   const alt = evp.alt.map(e => `<li>${esc(e)}</li>`).join('');
   const missLine = evp.miss.length
     ? `<p class="missnote">✅ <b>${esc(evp.miss.join('·'))}</b>이(가) 없어도 괜찮습니다. 아래처럼 같은 사실을 증명하는 자료로 대신하세요 — 오히려 결정적인 증거가 되는 경우가 많습니다.</p>
     <p class="altcap">🔁 대체 증거</p><ul class="altlist">${alt}</ul>
-    ${ev ? `<p class="altcap">➕ 그 밖에 함께 챙길 것</p><ul>${ev}</ul>` : ''}`
-    : `<ul>${ev || '<li>계약서·대화 내역·이체 내역 등 기본 자료</li>'}</ul>`;
+    ${ev.length ? `<p class="altcap">➕ 그 밖에 함께 챙길 것</p><ul>${ev.map(e => `<li>${esc(e)}</li>`).join('')}</ul>` : ''}`
+    : `<ul>${ev.map(e => `<li>${esc(e)}</li>`).join('') || '<li>계약서·대화 내역·이체 내역 등 기본 자료</li>'}</ul>`;
   pushMsg(`<h4>③ 지금 챙겨야 할 증거 &amp; 바로 쓸 서식</h4>
     ${missLine}
     <p style="margin-top:8px">증거는 <b>시간순</b>으로 정리하고, 원본은 보관하면서 사본을 제출하세요.</p>
     <a class="btn gold" style="margin-top:10px" href="${DOCUHUB + encodeURIComponent(formQ)}" target="_blank" rel="noopener">📝 서식왕에서 「${esc(formQ)}」 찾기</a>
-    <button class="btn ghost" style="margin-top:8px" data-id="${top.id}">📄 「${esc(top.case_no)}」 판례 원문·만화로 보기</button>`);
+    ${top ? `<button class="btn ghost" style="margin-top:8px" data-id="${top.id}">📄 「${esc(top.case_no)}」 판례 원문·만화로 보기</button>` : ''}
+    <p class="note" style="margin-top:10px">참고용 정리입니다. 구체적 소송은 변호사 상담이 필요합니다.</p>`);
   scrollChat();
 }
 

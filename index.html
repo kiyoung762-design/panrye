@@ -12,7 +12,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="assets/icons/icon-192.png">
 <link rel="apple-touch-icon" href="assets/icons/icon-192.png">
-<link rel="stylesheet" href="styles.css?v=12">
+<link rel="stylesheet" href="styles.css?v=13">
 </head>
 <body>
 
@@ -58,9 +58,15 @@
     <div class="intro">
       <h2>⚖️ 내 사건 변론 도우미</h2>
       <p>사건 상황을 적어 주세요. 세모판이 실제 판례를 찾아 <b>유리한 주장 · 상대방 반박 · 증거 · 서식</b> 순서로 변론을 정리합니다.</p>
+      <p class="sitmeta" id="sitMeta">상황별 변론 템플릿을 불러오는 중…</p>
     </div>
     <div class="samples" id="samples">
-      <button class="chip" data-q="돈 빌려줬는데 안 갚아요">💰 돈 빌려줬는데 안 갚아요</button>
+      <button class="chip" data-q="차용증 없이 돈을 빌려줬는데 갚지 않아요">💰 차용증 없이 빌려줌</button>
+      <button class="chip" data-q="당근에서 물건 사고 입금했는데 안 보내요">🛍️ 중고거래 사기</button>
+      <button class="chip" data-q="윗집 누수로 천장이 젖었어요">💧 윗집 누수</button>
+      <button class="chip" data-q="회사에서 갑자기 해고했어요">🧾 부당해고</button>
+      <button class="chip" data-q="보험금 청구했는데 보험사가 안 준다고 해요">🛡️ 보험금 거절</button>
+      <button class="chip" data-q="카페에 악플이 올라왔어요">💬 악플·명예훼손</button>
       <button class="chip" data-q="공사 대금을 못 받았습니다">🏗️ 공사대금 못 받음</button>
       <button class="chip" data-q="사다리에서 떨어졌는데 산재 되나요">👷 일하다 다쳤어요</button>
       <button class="chip" data-q="전세 보증금을 못 받고 있어요">🏠 전세보증금 반환</button>
@@ -99,6 +105,6 @@
 </nav>
 
 <div class="modal" id="modal"></div>
-<script src="app.js?v=17"></script>
+<script src="app.js?v=18"></script>
 </body>
 </html>

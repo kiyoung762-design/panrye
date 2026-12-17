@@ -252,3 +252,9 @@ img{display:block;max-width:100%}
 .view{animation:fade .2s ease}
 #view-feed{padding-bottom:72px}
 @keyframes fade{from{opacity:.3}to{opacity:1}}
+
+/* 변론 도우미 — 상황 카드·쟁점 표시 */
+.sitmeta{margin-top:8px;font-size:12.5px;line-height:1.55;color:#8fa3c2}
+.sitchip{margin:6px 0 8px;padding:9px 12px;border-radius:12px;background:rgba(212,175,55,.12);border:1px solid rgba(212,175,55,.28);color:#f0d98a;font-size:14px}
+.modline{margin:2px 0 8px;font-size:12.5px;color:#93a4c0}
+.modline b{color:#cfe0ff;font-weight:600}

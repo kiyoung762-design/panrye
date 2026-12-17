@@ -35,6 +35,22 @@ CAT_NAME = {
 ORDER = ["criminal", "civil", "build", "estate", "labor", "traffic", "family",
          "medical", "defamation", "insurance", "neighbor", "housing", "resale", "admin"]
 NEW_CATS = {"medical", "defamation", "insurance", "neighbor", "housing", "resale"}
+SPECIFIC = {"build", "estate", "labor", "traffic", "family", "medical", "defamation",
+            "insurance", "neighbor", "housing", "resale"}
+CAT_HINT = {
+    "build": re.compile(r"공사|도급|하도급|하자|지체상금|시공|기성|설비"),
+    "estate": re.compile(r"임대차|보증금|전세|건물인도|명도|권리금|월세|상가건물|소유권이전등기"),
+    "labor": re.compile(r"해고|임금|퇴직금|근로|산재|업무상재해|요양급여|장해급여|직장내괴롭힘|최저임금"),
+    "traffic": re.compile(r"교통사고|자동차|운전|음주운전|도주|과실비율"),
+    "family": re.compile(r"이혼|재산분할|양육|친권|상속|유류분|면접교섭|혼인"),
+    "medical": re.compile(r"의료|진료|수술|마취|병원|의사|설명의무|오진|분만"),
+    "defamation": re.compile(r"명예훼손|모욕|비방|악플|게시글|댓글|정보통신망"),
+    "insurance": re.compile(r"보험"),
+    "neighbor": re.compile(r"누수|층간소음|소음|반려견|공작물|이웃|곰팡이"),
+    "housing": re.compile(r"지역주택조합|분담금|분양|조합원|안심보장증서"),
+    "resale": re.compile(r"중고|물품대금|청약철회|환불|반품|전자상거래|매매대금|쇼핑몰"),
+}
+GENERIC_CATS = {"civil", "admin", "criminal"}
 
 # 사건번호 접두어 → 분야
 PFX = {
@@ -87,6 +103,41 @@ def prefix_of(case_no):
     return m.group(2) or ""
 
 
+def classify_why(case_no, name, *texts):
+    """(분야, 사건명에서 바로 판단했는지) — 사건명이 일반적이면 본문 키워드에 끌려가지 않게."""
+    p = prefix_of(case_no)
+    body = " ".join(texts)
+
+    def hit(text):
+        for cat, words in KW:
+            for w in words:
+                if w in text:
+                    return cat
+        return None
+
+    hn = hit(name or "")
+    hb = hit(body)
+    if re.search(r"산재|업무상재해|요양급여|장해급여|유족급여|휴업급여|평균임금|근로복지공단", (name or "") + body[:400]):
+        return "labor", False
+    if p in PFX["family"]:
+        return "family", False
+    if p in PFX["admin"]:
+        return "admin", False
+    if p in PFX["criminal"]:
+        if any(k in (name or "") for k in ("교통사고처리특례법", "도주치상", "도주치사",
+                                            "중상해교통사고", "교통사고처리")):
+            return "traffic", False
+        return "criminal", False
+    if hn:
+        return hn, True
+    GENERIC = ("손해배상(기)", "손해배상", "기타(금전)", "부당이득", "약정금", "구상금",
+               "채무부존재확인", "공유물분할", "추심금", "정산금", "청구이의", "매매대금",
+               "손해배상(자)", "보증금", "임대료", "건물인도", "토지인도", "공사대금")
+    if any(g in (name or "") for g in GENERIC) and hb in ("build", "labor", "traffic", "estate"):
+        return hb, False
+    return "civil", False
+
+
 def classify(case_no, name, *texts):
     p = prefix_of(case_no)
     body = " ".join(texts)
@@ -100,6 +151,8 @@ def classify(case_no, name, *texts):
 
     hn = hit(name or "")
     hb = hit(body)
+    if re.search(r"산재|업무상재해|요양급여|장해급여|유족급여|휴업급여|평균임금|근로복지공단", (name or "") + body[:400]):
+        return "labor", False
     if p in PFX["family"]:
         return "family"
     if p in PFX["admin"]:
@@ -146,12 +199,18 @@ def extract_order(full):
 def verdict_of(case_no, cat, order, holding):
     o = order or ""
     crim = pfx_crim(case_no)
+    head = re.split(r"\d+\.\s", o)[0] if o else ""
+    # 일부 무죄(이유무죄)가 섞여 있어도 형이 선고되면 유죄가 결론
+    if crim and re.search(r"(징역|금고|벌금|유죄|형을\s*선고|처한다)", o):
+        if re.search(r"무죄", o) and not re.search(r"(징역|금고|벌금|처한다)", head):
+            return "무죄"
+        return "유죄"
     if "무죄" in o:
         return "무죄"
-    if crim and re.search(r"(징역|금고|벌금|유죄|형을\s*선고|처한다)", o):
-        return "유죄"
     if "각하" in o:
         return "각하"
+    if re.search(r"환송", o) and re.search(r"(취소|파기)", o):
+        return "파기·환송"
     if "파기" in o:
         return "파기·환송"
     if "기각" in o and re.search(r"(지급하라|인용|취소한다|이행하라)", o):
@@ -284,30 +343,218 @@ EVIDENCE = {
 }
 
 
-PARTY = {"甲": "의뢰인", "乙": "상대방", "丙": "제3자", "丁": "그 사람"}
+PARTY = {"甲": "A", "乙": "B", "丙": "C", "丁": "D"}
+JOSA = (("이", "가"), ("은", "는"), ("을", "를"), ("과", "와"), ("으로", "로"),
+        ("에게", "에게"), ("에서", "에서"), ("의", "의"), ("도", "도"), ("만", "만"))
+
+
+def plain_party(s, cat=""):
+    """판결문의 甲·乙·丙·丁을 만화에서 읽기 쉬운 A·B·C·D로 바꾸고 조사를 맞춘다."""
+    s = s or ""
+    for k, v in PARTY.items():
+        for j, r in JOSA:
+            s = s.replace(k + j, v + r)
+        s = s.replace(k, v)
+    return s
+
+
+def tidy(s, limit=120):
+    """괄호 안 부연·법령 인용을 떼고 문장이 자연스러운 곳에서 자른다."""
+    s = re.sub(r"\s+", " ", s or "").strip(" ,·")
+    s = re.sub(r"\s*\([^)]{0,90}\)", "", s)     # (contract de mariage) 같은 부연
+    s = re.sub(r"\s*\[[^\]]{0,60}\]", "", s)
+    s = re.sub(r"\s+", " ", s).strip(" ,·")
+    if len(s) <= limit:
+        return s
+    cut = max(s.rfind(",", 0, limit), s.rfind("다.", 0, limit), s.rfind("며", 0, limit),
+              s.rfind("고", 0, limit), s.rfind(" ", 0, limit))
+    if cut < limit * 0.5:
+        cut = limit
+    return s[:cut].rstrip(" ,·며고") + "…"
 SIT_DELIM = re.compile(
     r"(한\s*사안이다|한\s*사안에서|는\s*사안이다|사안에서|사안이다|한\s*사례|사례이다|사례|사건에서|사건이다|문제\s*된\s*사안)")
 MODIFIER_END = re.compile(r"(한|된|난|간|온|든|린|긴|친|본|준|쳐|겨|서|고|며)$")
 
 
-CASE_TPL = [
-    (r"손해배상\(의\)|의료법위반|업무상과실치[상사]", "병원에서 치료나 수술을 받다가 상태가 나빠져 다투고 있어요"),
-    (r"손해배상\(자\)|교통사고", "교통사고 때문에 다쳐서 보상을 두고 다투고 있어요"),
-    (r"명예훼손|모욕", "욕설이나 허위 사실이 퍼져서 명예가 상해서 다투고 있어요"),
-    (r"보험금|보험", "보험금을 청구했는데 보험사가 안 준다고 해서 다투고 있어요"),
-    (r"지역주택조합|분담금|분양", "조합에 넣은 분담금이나 분양 계약을 두고 다투고 있어요"),
-    (r"임대차|보증금|건물인도|명도", "집이나 상가를 빌렸다가 보증금·명도를 두고 다투고 있어요"),
-    (r"물품대금|매매대금|청약철회|환불", "물건을 사고팔면서 대금이나 환불을 두고 다투고 있어요"),
-    (r"공사대금|공사|하자|지체상금", "공사를 하고도 대금이나 하자를 두고 다투고 있어요"),
-    (r"임금|퇴직금|해고|산재|업무상재해", "일하다가 임금이나 다친 것 때문에 다투고 있어요"),
-    (r"누수|층간소음|소음|반려견|공작물", "이웃과 새는 물·소음·반려견 문제로 다투고 있어요"),
-    (r"협박|공갈|강요", "상대방이 협박하고 돈을 요구해서 다투고 있어요"),
-    (r"사칭|피싱|전기통신금융사기", "기관을 사칭한 사람에게 돈을 뜯겨서 다투고 있어요"),
-    (r"이혼|재산분할|양육|친권|상속|유류분", "이혼이나 상속 재산을 두고 가족끼리 다투고 있어요"),
-    (r"취소$|취소등|처분", "관공서 처분이 부당하다며 소송을 냈어요"),
-    (r"위반|고발|기소", "형사처벌을 받을 일인지를 두고 다투고 있어요"),
-    (r"청구|반환|부당이득|약정금|대여금|구상금", "돈을 돌려달라며 법정 다툼을 하고 있어요"),
-]
+TPL = {
+    "criminal": [
+        ("업무상과실치상", "상대의 부주의로 다쳐서 과실을 다투고 있어요"),
+        ("업무상과실치사", "상대의 부주의로 사람이 숨져서 다투고 있어요"),
+        ("변호사법", "변호사 자격 없이 법률 일을 해 준 일로 다투고 있어요"),
+        ("공무상비밀누설|군기누설|직권남용|권리행사방해", "공무원이 직무상 알게 된 비밀이나 권한을 남용한 일로 다투고 있어요"),
+        ("범죄수익은닉", "범죄로 번 돈을 숨긴 일로 다투고 있어요"),
+        ("약사법|의약품", "약을 잘못 만들거나 판 일로 다투고 있어요"),
+        ("자동차관리법|자동차불법사용", "자동차 등록·사용 규정을 어긴 일로 다투고 있어요"),
+        ("전자장치부착|보호관찰", "전자발찌 부착 등 보호처분을 두고 다투고 있어요"),
+        ("총포|도검|화약", "총포·칼 같은 위험한 물건을 다룬 일로 다투고 있어요"),
+        ("결혼중개", "결혼중개업의 부실한 소개로 다투고 있어요"),
+        ("가축분뇨|사료관리", "축산 관련 규정 위반으로 다투고 있어요"),
+        (r"전기통신금융사기|보이스피싱|피싱|기관사칭|공무원자격사칭", "기관을 사칭한 사람에게 속아 돈을 송금해서 다투고 있어요"),
+        (r"유사수신|자본시장|금융투자|투자사기|리딩방", "원금 보장·고수익을 내세운 투자에 돈을 넣었다가 못 받아서 다투고 있어요"),
+        (r"특정경제범죄.*사기|특경법.*사기", "큰돈을 속여 빼앗긴 사기 사건으로 다투고 있어요"),
+        (r"사기미수", "돈을 뜯어내려다 미수에 그친 사기 사건으로 다투고 있어요"),
+        (r"컴퓨터등사용사기|전자금융거래법", "남의 계좌·정보를 이용해 돈을 빼간 일로 다투고 있어요"),
+        (r"사기", "상대를 속여 돈이나 물건을 가로챈 사기 사건으로 다투고 있어요"),
+        (r"특정경제범죄.*횡령|업무상횡령|횡령", "맡긴 회사 돈이나 남의 재산을 빼내 쓴 횡령 사건으로 다투고 있어요"),
+        (r"특정경제범죄.*배임|업무상배임|배임", "회사에 손해를 끼친 배임 사건으로 다투고 있어요"),
+        (r"배임수증재|뇌물|알선수재|부정청탁", "직무와 관련해 금품을 주고받은 일로 다투고 있어요"),
+        (r"강도", "협박해서 재물을 빼앗은 강도 사건으로 다투고 있어요"),
+        (r"준강간|강간|강제추행|성폭력|성희롱", "성적인 침해를 당했다는 사건으로 다투고 있어요"),
+        (r"카메라등이용촬영|불법촬영|몰카", "허락 없이 촬영한 영상·사진 때문에 다투고 있어요"),
+        (r"통신매체이용음란|성적목적", "성적인 메시지·영상으로 괴롭힘을 당했다며 다투고 있어요"),
+        (r"스토킹", "지속적으로 따라다니고 연락하는 스토킹 때문에 다투고 있어요"),
+        (r"가정폭력", "가족 사이 폭력 때문에 다투고 있어요"),
+        (r"아동학대|아동복지법|아동청소년", "아이를 학대했다는 사건으로 다투고 있어요"),
+        (r"데이트폭력|교제폭력", "교제하던 사람의 폭력 때문에 다투고 있어요"),
+        (r"폭행치사|상해치사|폭행치상", "폭행해서 다치거나 숨진 일로 다투고 있어요"),
+        (r"특수협박|특수폭행|흉기", "흉기나 위협적인 방법으로 겁을 준 일로 다투고 있어요"),
+        (r"협박", "상대가 해코지하겠다고 협박해서 다투고 있어요"),
+        (r"공갈", "돈을 주지 않으면 해치겠다는 협박에 돈을 뜯겨서 다투고 있어요"),
+        (r"강요", "하기 싫은 일을 억지로 시켜서 다투고 있어요"),
+        (r"폭행", "말다툼이 몸싸움으로 번져 폭행 사건이 됐어요"),
+        (r"상해", "맞거나 다쳐서 상해 사건으로 다투고 있어요"),
+        (r"감금|체포", "붙잡아 두거나 나가지 못하게 한 일로 다투고 있어요"),
+        (r"주거침입|건조물침입", "허락 없이 집이나 건물에 들어간 일로 다투고 있어요"),
+        (r"재물손괴|손괴", "남의 물건을 망가뜨린 일로 다투고 있어요"),
+        (r"절도|장물", "남의 물건을 가져간 절도 사건으로 다투고 있어요"),
+        (r"마약|향정|대마|필로폰", "마약을 투약·소지한 사건으로 다투고 있어요"),
+        (r"도박|경마|카지노", "도박을 열거나 한 일로 다투고 있어요"),
+        (r"무고", "없는 일로 상대를 고소한 무고 사건으로 다투고 있어요"),
+        (r"위증", "법정에서 거짓으로 증언한 일로 다투고 있어요"),
+        (r"증거인멸|증거위조", "증거를 없애거나 꾸민 일로 다투고 있어요"),
+        (r"공문서위조|허위공문서|사문서위조|문서위조|위조사문서", "서류를 위조해 쓴 일로 다투고 있어요"),
+        (r"공무집행방해", "경찰·공무원의 업무를 방해한 일로 다투고 있어요"),
+        (r"모욕", "욕설로 모욕을 당했다며 다투고 있어요"),
+        (r"명예훼손|정보통신망.*명예|비방", "허위 사실이나 욕설이 퍼져 명예가 상했다며 다투고 있어요"),
+        (r"업무방해", "영업이나 업무를 방해당했다며 다투고 있어요"),
+        (r"산업안전|중대재해|산업기술|영업비밀|부정경쟁", "현장 안전·기술 유출 문제로 다투고 있어요"),
+        (r"근로기준법|근로자퇴직급여|최저임금", "임금·퇴직금을 주지 않은 일로 다투고 있어요"),
+        (r"노동조합|부당노동행위", "노조 활동을 이유로 불이익을 받았다며 다투고 있어요"),
+        (r"성매매", "성매매 알선·행위로 다투고 있어요"),
+        (r"음란물|청소년보호|풍속", "음란물이나 청소년 유해물로 다투고 있어요"),
+        (r"군사기밀|군인|병역", "군 관련 규정 위반으로 다투고 있어요"),
+        (r"공직선거|선거법", "선거운동·기부행위로 다투고 있어요"),
+        (r"조세범|관세법|세금계산서", "세금 신고·계산서 문제로 다투고 있어요"),
+        (r"식품위생|폐기물|환경|대기|수질", "영업·환경 기준 위반으로 다투고 있어요"),
+        (r"저작권|상표|특허|디자인", "저작권·상표 침해로 다투고 있어요"),
+        (r"개인정보보호", "개인정보를 허락 없이 모으거나 넘긴 일로 다투고 있어요"),
+        (r"살인|치사", "사람이 숨진 중대한 사건으로 다투고 있어요"),
+        (r"방화|실화", "불을 낸 사건으로 다투고 있어요"),
+        (r"유기|학대", "돌봐야 할 사람을 돌보지 않은 일로 다투고 있어요"),
+        (r"도로교통법.*음주|음주운전|음주측정", "술을 마시고 운전한 일로 다투고 있어요"),
+        (r"도로교통법.*무면허|무면허", "면허 없이 운전한 일로 다투고 있어요"),
+        (r"도주치상|도주치사|뺑소니|사고후미조치", "사고를 내고 달아난 일로 다투고 있어요"),
+        (r"교통사고처리특례법|중상해교통사고", "교통사고로 사람을 다치게 해서 다투고 있어요"),
+    ],
+    "civil": [
+        ("재해위로금|위로금", "재해를 입고 위로금을 받지 못해 다투고 있어요"),
+        ("소송비용액확정|소송비용", "소송에 든 비용을 누가 낼지를 두고 다투고 있어요"),
+        ("사해행위취소", "돈을 피하려고 재산을 넘긴 것을 취소해 달라며 다투고 있어요"),
+        ("기타\\\\(금전\\\\)|금전청구|예금", "빌린 돈이나 맡긴 돈을 돌려달라며 다투고 있어요"),
+        ("개인회생|파산", "빚을 정리하는 회생·파산 절차에서 다투고 있어요"),
+        ("근로에관한소송|근로자지위", "일한 대가와 근로자 신분을 두고 다투고 있어요"),
+        ("약정금|위약금|위약벌", "약속한 돈을 주지 않아서 다투고 있어요"),
+        (r"대여금|차용금|금전소비대차", "빌려준 돈을 갚지 않아서 다투고 있어요"),
+        (r"약정금", "하기로 약속한 돈을 주지 않아서 다투고 있어요"),
+        (r"구상금", "대신 물어준 돈을 되받으려고 다투고 있어요"),
+        (r"부당이득", "받을 이유가 없는 돈을 돌려달라며 다투고 있어요"),
+        (r"보증금반환|보증금", "맡긴 보증금을 돌려받지 못해 다투고 있어요"),
+        (r"보증채무|연대보증", "보증을 섰다가 빚을 떠안게 돼서 다투고 있어요"),
+        (r"채무부존재확인", "내가 갚을 빚이 아니라고 다투고 있어요"),
+        (r"추심금|양수금|채권압류", "돈을 받아내려고 채권을 압류·추심하며 다투고 있어요"),
+        (r"청구이의|집행판결", "이미 내려진 집행에 이의를 제기하며 다투고 있어요"),
+        (r"손해배상\(국\)|국가배상", "국가·공무원의 잘못으로 손해를 입었다며 다투고 있어요"),
+        (r"공유물분할", "공동으로 가진 재산을 나누지 못해 다투고 있어요"),
+        (r"투자금|동업|정산", "같이 투자하거나 사업한 돈의 정산을 두고 다투고 있어요"),
+        (r"손해배상\(기\)|손해배상", "상대의 잘못으로 손해를 입었다며 배상을 다투고 있어요"),
+    ],
+    "build": [
+        (r"하도급", "하도급 공사대금을 받지 못해 다투고 있어요"),
+        (r"공사대금|도급|시설공사|건설", "공사를 다 해 놓고 대금을 받지 못해 다투고 있어요"),
+        (r"지체상금|위약금", "공사가 늦어지거나 계약을 어겨 위약금을 두고 다투고 있어요"),
+        (r"하자보수|하자", "해 놓은 공사에 하자가 생겨 보수를 두고 다투고 있어요"),
+        (r"용역|개발|프로그램|디자인|광고", "맡긴 일을 해 주고 용역비를 받지 못해 다투고 있어요"),
+        (r"물품공급|납품|자재|장비", "물건을 납품하고 대금을 받지 못해 다투고 있어요"),
+        (r"감리|철거|설비", "현장 공사·철거를 두고 다투고 있어요"),
+    ],
+    "estate": [
+        ("주택법|공동주택관리법|민간임대주택", "아파트·임대주택 관리 규정을 두고 다투고 있어요"),
+        ("관리처분계획|정비사업", "재개발 관리처분을 두고 다투고 있어요"),
+        ("빈집|소규모주택정비", "빈집·소규모 정비사업을 두고 다투고 있어요"),
+        (r"전세사기|깡통전세", "전세보증금을 돌려받지 못한 전세사기 사건으로 다투고 있어요"),
+        (r"임대차보증금|주택임대차|상가건물|임대차", "집이나 상가를 빌렸다가 보증금·계약을 두고 다투고 있어요"),
+        (r"건물인도|명도|퇴거", "세 들어 사는 사람을 내보내거나 건물을 넘겨받는 일로 다투고 있어요"),
+        (r"권리금", "가게를 넘기면서 권리금을 받지 못해 다투고 있어요"),
+        (r"월세|임대료|관리비|차임", "밀린 월세·관리비를 두고 다투고 있어요"),
+        (r"소유권이전등기|가등기|등기말소", "집·땅의 이름을 넘기지 않아서 다투고 있어요"),
+        (r"매매대금", "부동산을 사고팔고 대금을 두고 다투고 있어요"),
+        (r"토지인도|경계침범|땅\s*경계|담장", "땅 경계를 넘어 쓴 일로 이웃과 다투고 있어요"),
+        (r"재개발|재건축|정비사업", "재개발·재건축 조합 일로 다투고 있어요"),
+        (r"분양|입주", "분양 계약이나 입주를 두고 다투고 있어요"),
+        (r"경매|배당", "경매로 넘어간 재산의 배당을 두고 다투고 있어요"),
+    ],
+    "labor": [
+        (r"부당해고|해고무효|징계", "일방적으로 해고당했다며 다투고 있어요"),
+        (r"임금|최저임금|연차|수당|해고예고", "일하고도 임금을 제대로 받지 못해 다투고 있어요"),
+        (r"퇴직금", "일을 그만두고 퇴직금을 받지 못해 다투고 있어요"),
+        (r"산업재해|업무상재해|산재|요양|장해|유족급여|휴업급여|평균임금", "일하다 다쳤는데 산재로 인정받지 못해 다투고 있어요"),
+        (r"과로|직업병|뇌심혈관|근골격", "일이 너무 많아 병이 났다며 산재를 다투고 있어요"),
+        (r"근로자지위|근로자성|특수고용|플랫폼|배달", "일하는 사람이 근로자인지를 두고 다투고 있어요"),
+        (r"직장내괴롭힘|성희롱", "직장에서 괴롭힘·성희롱을 당했다며 다투고 있어요"),
+        (r"실업급여|고용보험", "실업급여를 받지 못해 다투고 있어요"),
+    ],
+    "traffic": [
+        (r"손해배상\(자\)|자동차손해배상", "교통사고로 다친 사람이 보상을 두고 다투고 있어요"),
+        (r"교통사고", "교통사고 때문에 다쳐서 보상을 두고 다투고 있어요"),
+    ],
+    "family": [
+        (r"이혼", "이혼과 재산·아이 문제로 다투고 있어요"),
+        (r"재산분할", "이혼하면서 재산을 어떻게 나눌지를 두고 다투고 있어요"),
+        (r"양육비|양육|친권|면접교섭", "아이를 누가 키우고 양육비를 얼마 낼지를 두고 다투고 있어요"),
+        (r"위자료", "외도·폭력 등으로 위자료를 청구하며 다투고 있어요"),
+        (r"유류분", "물려받지 못한 몫을 돌려달라며 유류분을 다투고 있어요"),
+        (r"상속재산분할|상속", "돌아가신 분의 재산을 어떻게 나눌지를 두고 다투고 있어요"),
+        (r"유언|상속포기|한정승인", "유언장이나 빚을 물려받는 문제로 다투고 있어요"),
+        (r"혼인무효|혼인취소|사실혼|약혼", "혼인 관계가 성립하는지를 두고 다투고 있어요"),
+        (r"친생자|인지|입양|양자", "아이와의 친자관계를 두고 다투고 있어요"),
+        (r"성년후견|후견|금치산", "판단이 어려운 가족의 후견을 두고 다투고 있어요"),
+    ],
+    "medical": [
+        (r"손해배상\(의\)|의료법|의료사고|설명의무|오진|수술|마취|분만|투약|감염|전원|강제입원", "병원 진료·수술을 받다가 상태가 나빠져 다투고 있어요"),
+        (r"보건범죄|부정의료|무면허의료", "자격 없이 의료행위를 한 일로 다투고 있어요"),
+    ],
+    "insurance": [
+        (r"보험금|보험계약|고지의무|면책|실손|상해보험|질병보험|해지환급|보험수익자", "보험금을 청구했는데 보험사가 안 준다고 해서 다투고 있어요"),
+    ],
+    "neighbor": [
+        (r"누수", "윗집에서 물이 새 내 집이 젖은 일로 다투고 있어요"),
+        (r"층간소음|소음|진동", "층간소음·진동 때문에 이웃과 다투고 있어요"),
+        (r"반려견|개물림|맹견|동물", "반려견이 물거나 짖어서 이웃과 다투고 있어요"),
+        (r"공작물|옹벽|붕괴|낙하물|수목", "건물·시설이 무너지거나 물건이 떨어져 다투고 있어요"),
+        (r"담배연기|악취|주차|일조|조망|CCTV|사생활", "이웃의 생활 피해 때문에 다투고 있어요"),
+        (r"화재", "불이 나서 옆집까지 탄 일로 다투고 있어요"),
+    ],
+    "housing": [
+        (r"지역주택조합|지주택|조합원|분담금|안심보장증서|조합", "지역주택조합에 넣은 분담금을 돌려달라며 다투고 있어요"),
+    ],
+    "resale": [
+        (r"청약철회|환불|반품|전자상거래|쇼핑몰|소비자", "산 물건을 환불·반품하려다 다투고 있어요"),
+        (r"물품대금|중고|당근|매매", "물건을 사고팔고 대금·환불을 두고 다투고 있어요"),
+    ],
+    "admin": [
+        ("부작위위법|이행명령|조치명령|차별구제", "행정청이 해야 할 일을 안 했다며 다투고 있어요"),
+        ("등록무효|등록취소|등록거부", "등록·자격을 취소·거부당해 다투고 있어요"),
+        ("조세|세금|관세|과세", "세금 부과가 부당하다며 다투고 있어요"),
+        (r"영업정지|영업허가|면허취소|면허정지|사업일부정지", "영업정지·면허 처분이 부당하다며 다투고 있어요"),
+        (r"과징금|시정명령|소비자권익", "과징금·시정명령 처분을 두고 다투고 있어요"),
+        (r"정보공개", "공공기관이 자료를 안 준다며 다투고 있어요"),
+        (r"손실보상|토지수용|보상금", "공사·수용으로 생긴 손실 보상을 두고 다투고 있어요"),
+        (r"취득세|양도소득세|법인세|종합소득세|상속세|증여세|부가가치세|관세|재산세|지방세|조세", "세금 부과가 부당하다며 다투고 있어요"),
+        (r"건강보험|국민연금|보험료|환수", "건강보험·연금료 부과나 환수를 두고 다투고 있어요"),
+        (r"부과처분|징수|경정거부|취소청구|처분취소|처분등취소|무효확인|재결|소청|심판", "관공서 처분이 부당하다며 소송을 냈어요"),
+        (r"교원|징계|해임|파면", "공무원·교원 징계 처분을 두고 다투고 있어요"),
+    ],
+}
 
 
 def looks_like_story(c):
@@ -367,27 +614,142 @@ def situation_src(issues, holding, name=""):
     return tpl_of(name)
 
 
-def situation_of(cat, issues, holding, name=""):
-    """만화 상단 말풍선 — 어려운 법률 문장이 아니라 상황 이야기."""
-    s = situation_src(issues, holding, name)
-    for k, v in PARTY.items():
-        s = s.replace(k, '피해자' if (cat == 'criminal' and k == '甲') else v)
-    s = re.sub(r'\s+', ' ', s).strip(' ,·')
-    s = re.sub(r'(이라는|라는)\s*사실이?\s*문제', ' 문제', s)
-    if len(s) > 46:
-        cut = max(s.rfind(',', 0, 46), s.rfind('·', 0, 46))
-        if cut < 20:
-            cut = s.rfind(' ', 0, 46)
-        s = s[:cut] if cut >= 20 else s[:46]
-        s = s.rstrip(' ,·')
-        return s + '…'
-    if MODIFIER_END.search(s):
-        return s + ' 일이 있었어요'
-    s = re.sub(r'(입니다|습니다|합니다)\.?$', '어요', s)
-    s = re.sub(r'(였다|이었다|했다|였다)\.?$', '였어요', s)
-    if not re.search(r'(요|다)\.?$', s):
-        s += ' 일이 있었어요'
-    return s
+FACT_BAD = re.compile(
+    r"^(위\s*법리|법리|원심은|원심판결|상고이유|나아가|살피건대|기록에 의하면|헌법 제|형법 제|민법 제|"
+    r"제\d+조|한편|다만|이와 같은|그런데|그리고|또한|결론|판단|제1심|제2심|즉|따라서|그러므로|결국|"
+    r"이에|이때|당시|같은|위법|적법|정당|\d|결과|이유|원고의|피고의|피고인의|원고들|피고들|그러나|"
+    r"학교폭력|첨부|대법관)")
+FACT_SUBJ = re.compile(r"^(원고|피고인|피고|망인|소외|甲|乙|이 사건|[가-힣]{2,10}(은|는|이|가)\s)")
+FACT_ACT = re.compile(r"기망|편취|체결|지급|요구|거절|해고|해지|매수|매도|수리|시공|도급|대여|빌려|갚|반환|"
+                      r"손해|다치|다쳐|폭행|상해|협박|모욕|비방|게시|올렸|송금|이체|입금|근로|퇴직|"
+                      r"임대|분양|조합|가입|청약|수술|진료|보험|사고|충돌|추돌|절취|횡령|배임|"
+                      r"투자|모집|광고|계약|약정|합의|고소|신고|부과|과세|처분|정지")
+JUNK = re.compile(r"(첨부파일이 존재하지 않습니다|저장 취소 저장|닫기\s*목록|파일 다운로드)")
+
+
+def _sents(t, cap):
+    t = clean(t or "")[:cap]
+    t = re.sub(r"【[^】]{2,10}】", " ", t)
+    t = re.sub(r"\[\d+\]", " ", t)
+    out = []
+    for p in re.split(r"(?<=[.?!])\s+|\n+", t):
+        p = p.strip(" ,·")
+        if p:
+            out.append(p)
+    return out
+
+
+def best_fact(issues, holding, full):
+    """판결문에서 '무슨 일이 있었는지' 문장을 고른다. (문장, 점수)"""
+    reason = ""
+    t = clean(full or "")
+    for mark in ("【이 유】", "【이유】", "【청구원인】", "【기초사실】", "【사실관계】"):
+        i = t.find(mark)
+        if i >= 0:
+            reason = t[i + len(mark): i + len(mark) + 2500]
+            break
+    pool = []
+    for txt, cap in ((issues, 3000), (holding, 3000), (reason, 2200), (full, 1600)):
+        if not txt or not cap:
+            continue
+        ss = _sents(txt, cap)
+        for i, x in enumerate(ss):
+            pool.append((x, i, len(ss)))
+    best, bs = "", -9
+    for x, i, n in pool:
+        if not (40 <= len(x) <= 180) or JUNK.search(x) or "【" in x or "】" in x:
+            continue
+        if FACT_BAD.search(x):
+            continue
+        if len(re.findall(r"제\s*\d+\s*조", x)) >= 2:
+            continue
+        if re.search(r"(\d\s*$|하여\s*$|하고\s*$|하며\s*$|지만\s*$|으나\s*$|[,(]\s*$)", x):
+            continue
+        v = 0.0
+        if FACT_SUBJ.match(x):
+            v += 3
+        v += min(4, 1.2 * len(set(PARTY_W.findall(x)))) if 'PARTY_W' in globals() else 0
+        v += min(3, 1.0 * len(set(FACT_ACT.findall(x))))
+        if re.search(r"(하여|하였|받았|당하|있었|되었다|한 사실|라는 내용)", x):
+            v += 1.5
+        if re.search(r"(사안이다|사안에서|문제가?\s*되었|다투게?\s*되었)", x):
+            v += 1.5
+        if "판단" in x or "법리" in x:
+            v -= 1.0
+        v += max(0, 1.0 - 1.0 * (i / max(1, n)))
+        if v > bs:
+            best, bs = x, v
+    return best, bs
+
+
+PARTY_W = re.compile(r"원고|피고인|피고|甲|乙|피해자|근로자|임차인|임대인|조합원|환자|회사|상대방")
+
+
+def bsum_of(raw_name):
+    m = re.search(r"\[([^\]]{8,300})\]", raw_name or "")
+    if not m:
+        return ""
+    x = m.group(1)
+    x = re.sub(r"\s+", " ", x).strip(" ,·")
+    x = re.sub(r"(이|가)?\s*문제\s*된\s*사건$", "", x)
+    x = re.sub(r"^[‘\'\"\[]|[’\'\"\]]$", "", x)
+    return x
+
+
+def tpl_phrase(name, cat=""):
+    own = TPL.get(cat) or []
+    for group in (own, [x for k, v in TPL.items() if k != cat for x in v]):
+        for pat, txt in group:
+            if re.search(pat, name or ""):
+                return txt
+    return "당사자끼리 다투다가 재판까지 간 사안이에요"
+
+
+def situation_of(cat, issues, holding, name="", full=""):
+    """만화 상단 말풍선 — 실제 다툼 상황. 사실문장이 좋으면 그것, 아니면 사건명 기반."""
+    fact, sc = best_fact(issues, holding, full)
+    if sc >= 6.5:
+        x = tidy(plain_party(fact, cat), 72)
+        if len(x) >= 24:
+            return x if x.endswith('…') else (x if re.search(r'(요|다)\.?$', x) else x + ' 일이 있었어요')
+    return tpl_phrase(name, cat)
+
+
+def summary_of(cat, name, court, date, kind, kp, verdict, order_short, issues, holding,
+               full="", bsum=""):
+    """쉬운 3줄 요약 — ①무슨 일 ②법원이 따진 점 ③결과"""
+    fact, sc = best_fact(issues, holding, full)
+    if sc >= 6.5:
+        line1 = tidy(plain_party(fact, cat), 96)
+        if line1.endswith(('다.', '요.', '?', '…')):
+            pass
+        else:
+            line1 = line1.rstrip('.') + ' 사안입니다.'
+    else:
+        line1 = tpl_phrase(name, cat).replace('다투고 있어요', '다툰 사건입니다.')
+
+    issue = bsum or kp
+    issue = tidy(plain_party(issue or '', cat), 108)
+    issue = re.sub(r'^(법원이?\s*)?(따진\s*것은\s*)?', '', issue)
+    legal = bool(re.search(r"(여부|법리|의미|요건|성립|해석|기준|책임|정당|위법|효력|한계|해당|인정)", issue))
+    if issue and issue.replace(' ', '')[:20] in line1.replace(' ', ''):
+        alt = ''
+        for sent in _sents(issues, 2500) + _sents(holding, 2500):
+            sent = tidy(plain_party(sent, cat), 108)
+            if len(sent) >= 24 and sent.replace(' ', '')[:20] not in line1.replace(' ', ''):
+                alt = sent
+                break
+        issue = alt or issue
+    line2 = (f"법원이 따진 것은 {issue}" if issue else f"{CAT_NAME[cat][0]} 사건의 쟁점입니다.")
+    if issue and not line2.endswith(('.', '?', '요', '다', '…')):
+        line2 += '.' if legal else '입니다.'
+    line3 = (f"결과는 {verdict}입니다. {order_short}" if order_short else f"결과는 {verdict}입니다.")
+    return [line1, line2, line3]
+
+
+def comic_of(cat, key_point, holding, verdict, order="", issues="", name="", full=""):
+    """만화 말풍선은 판결문이 아니라 '상황'과 '쉬운 결론'으로 만든다."""
+    return situation_of(cat, issues, holding, name, full), plain_verdict(verdict, order, cat)
 
 
 def money_str(order):
@@ -429,30 +791,6 @@ def plain_verdict(verdict, order, cat):
     return '법원 결론: %s' % verdict
 
 
-def summary_of(cat, name, court, date, kind, kp, verdict, order_short, issues, holding):
-    """쉬운 3줄 요약 — ①무슨 일 ②쟁점 ③결과"""
-    s = situation_src(issues, holding, name)
-    for k, v in PARTY.items():
-        s = s.replace(k, '피해자' if (cat == 'criminal' and k == '甲') else v)
-    s = re.sub(r'\s+', ' ', s).strip(' ,·')
-    if len(s) > 118:
-        cut = s.rfind(',', 0, 118)
-        s = (s[:cut] if cut > 40 else s[:118]).rstrip(' ,·') + '…'
-    if MODIFIER_END.search(s):
-        s = s + ' 사안입니다.'
-    elif not re.search(r'(다|요|…)$', s):
-        s = s + ' 사안입니다.'
-    line1 = s if s else f"{name} 사건입니다."
-    line2 = f"법원이 따진 것은 {kp}" if kp else f"{CAT_NAME[cat][0]} 사건의 쟁점입니다."
-    line3 = (f"결과는 {verdict}입니다. {order_short}" if order_short else f"결과는 {verdict}입니다.")
-    return [line1, line2, line3]
-
-
-def comic_of(cat, key_point, holding, verdict, order="", issues="", name=""):
-    """만화 말풍선은 판결문이 아니라 '상황'과 '쉬운 결론'으로 만든다."""
-    return situation_of(cat, issues, holding, name), plain_verdict(verdict, order, cat)
-
-
 def load_curated():
     p = os.path.join(ROOT, "data", "curated.json")
     if os.path.exists(p):
@@ -468,8 +806,10 @@ def main():
     for path in sorted(glob.glob(os.path.join(RAW, "prec_*.json"))):
         r = json.load(open(path, encoding="utf-8"))
         case_no = clean(r.get("case_no"))
-        name = clean(r.get("case_name"))
+        raw_name = r.get("case_name") or ""
+        name = clean(raw_name)
         name = re.sub(r"\[[^\]]*\]$", "", name).strip()
+        bsum = bsum_of(raw_name)
         issues = clean(r.get("issues"))
         holding = clean(r.get("holding"))
         if holding.startswith("【"):
@@ -478,9 +818,18 @@ def main():
         if given == "skip":
             continue
         newset = given in NEW_CATS or given == "criminal2"
-        if len(holding) < 120 and not (newset and len(issues) >= 120):
-            continue      # 새 분야는 판결요지가 없으면 판시사항·주문만으로도 싣는다
-        cat = "criminal" if given == "criminal2" else (given if given in NEW_CATS else classify(case_no, name, issues[:600]))
+        if len(holding) < 120 and len(issues) < 150:
+            continue      # 요지도 판시사항도 너무 짧으면(심리불속행 등) 싣지 않는다
+        auto_cat, by_name = classify_why(case_no, name, issues[:600])
+        hint = CAT_HINT.get(given)
+        if given == "criminal2":
+            cat = "criminal"
+        elif given in SPECIFIC and auto_cat in (GENERIC_CATS | {given}) and (
+                (hint and hint.search(name + " " + issues[:700] + " " + holding[:700]))
+                or (auto_cat in GENERIC_CATS and not by_name)):
+            cat = given        # 생활 분야 검색으로 모은 사건은 그 분야로 (해고→행정, 교통사고→형사로 새지 않게)
+        else:
+            cat = auto_cat
         court, date, kind = court_of(r.get("header") or "")
         if not court:
             court = "법원"
@@ -491,9 +840,10 @@ def main():
         cur = curated.get(cid) or {}
         order_short = order.split("다.")[0] + "다." if "다." in order else order
         order_short = clean(order_short)[:150]
-        auto = summary_of(cat, name, court, date, kind, kp, verdict, order_short, issues, holding)
+        auto = summary_of(cat, name, court, date, kind, kp, verdict, order_short, issues,
+                          holding, r.get("full") or "", bsum)
         summary = cur.get("summary") or auto
-        a, b = comic_of(cat, kp, holding, verdict, order, issues, name)
+        a, b = comic_of(cat, kp, holding, verdict, order, issues, name, r.get("full") or "")
         kw = clean((name or "") + " " + kp + " " + issues[:400] + " " + holding[:400])
         light = {
             "id": cid,
@@ -513,7 +863,7 @@ def main():
             "comic_a": cur.get("comic_a") or a,
             "comic_b": cur.get("comic_b") or b,
             "src": f"https://www.law.go.kr/LSW/precInfoP.do?precSeq={cid}&viewCls=precInfoP",
-            "kw": kw[:900],
+            "kw": kw[:520],
             "o": order_short,
             "feat": (featured.index(cid) + 1) if cid in featured else 0,
         }
