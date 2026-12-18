@@ -170,7 +170,7 @@ async function renderMeta() {
   await ensureSit();
   const el = $('#sitMeta');
   const n = SIT.types.length, m = SIT.mods.length, c = n * m;
-  if (el) el.textContent = `상황 유형 ${n}가지 × 쟁점 변형 ${m}가지 = ${c.toLocaleString()}가지 변론 조합 · 실제 판례 ${S.all.length.toLocaleString()}건에서 근거를 찾습니다`;
+  if (el) el.textContent = `실제 판례 ${S.all.length.toLocaleString()}건에서 근거를 찾아 · 내 상황에 딱 맞는 변론을 정리합니다`;
 }
 
 function pickFeatured(order) {
