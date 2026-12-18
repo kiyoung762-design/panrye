@@ -982,7 +982,12 @@ load().catch(err => {
   $('#list').innerHTML = `<div class="empty"><b>판례 데이터를 불러오지 못했습니다</b>${esc(err.message)}</div>`;
 });
 bind();
-initTodayVisitors();
+/* 첫 화면이 그려진 뒤 잠시 뒤에 방문자 수를 불러온다 — 페이지 이동으로 요청이 중간에 끊기지 않게 */
+(function scheduleTodayVisitors() {
+  const run = () => setTimeout(() => { initTodayVisitors(); }, 3000);
+  if (document.readyState === 'complete') run();
+  else window.addEventListener('load', run, { once: true });
+})();
 try {
   if (new URLSearchParams(location.search).get('tab') === 'chat') setView('chat');
 } catch (e) {}
