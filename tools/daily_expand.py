@@ -43,7 +43,7 @@ GOOD_PFX = {"가합", "가단", "가소", "구합", "고단", "고합", "드단"
 SKIP_NAME = re.compile(r"소송비용액확정|소송비용담보|권리행사최고|중재판정승인|조례안재의결|"
                        r"조례안의결|재의결무효확인|형사보상|공탁|전자감독|소송구조|선거무효|"
                        r"정당법|정치자금|탄핵|권한쟁의|위헌법률")
-SEARCH_FILES = ("search3_{}.json", "search2_{}.json", "search_{}.json")
+SEARCH_FILES = ("search4_{}.json", "search3_{}.json", "search2_{}.json", "search_{}.json")
 
 
 def log(*a):
