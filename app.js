@@ -31,7 +31,7 @@ const VGROUPS = [
 ];
 const VCLS = { 유죄: 'b-you', 무죄: 'b-mu', 인용: 'b-in', 기각: 'b-gi', 파기: 'b-pa', 각하: 'b-gak', 기타: 'b-etc' };
 
-const DATA_VER = '20261218-17';
+const DATA_VER = '20261218-18';
 const CATNM = {};
 CATS.forEach(([k, n]) => { CATNM[k] = n; });
 /* 판결 이름 → 색 그룹 (도구 build.py 의 VGROUP 과 같다) */
@@ -145,6 +145,8 @@ async function load() {
   S.all = d.items.map(row => rowToItem(row, d));
   S.kinds = d.kinds || {};
   S.total = d.total || S.all.length;
+  window.SEMOTOTAL = S.total;
+  try { window.dispatchEvent(new CustomEvent('semototal', { detail: S.total })); } catch (e) {}
   S.featured = pickFeatured(d.feat || []);
   renderChips();
   renderFeed();
@@ -223,7 +225,11 @@ function filtered() {
 /* ── 렌더 ─────────────────────────────── */
 function renderChips() {
   const c = $('#catChips');
-  c.innerHTML = CATS.map(([k, n, e]) => `<button class="chip${S.cat === k ? ' on' : ''}" data-cat="${k}">${e} ${n}</button>`).join('');
+  /* 분야 '전체' 칩은 사용자 요청으로 비활성화(눌러도 동작하지 않음). 기본 목록은 여전히 전체(S.cat='all')로 보인다. */
+  c.innerHTML = CATS.map(([k, n, e]) => {
+    const dis = k === 'all' ? ' disabled aria-disabled="true"' : '';
+    return `<button class="chip${S.cat === k ? ' on' : ''}" data-cat="${k}"${dis}>${e} ${n}</button>`;
+  }).join('');
   const v = $('#vChips');
   v.innerHTML = VGROUPS.map(([k, n]) => `<button class="chip${S.vg === k ? ' on' : ''}" data-vg="${k}">${n}</button>`).join('');
 }
@@ -891,7 +897,7 @@ async function ask(text) {
 /* ── 이벤트 ───────────────────────────── */
 function bind() {
   $('#catChips').addEventListener('click', e => {
-    const b = e.target.closest('[data-cat]'); if (!b) return;
+    const b = e.target.closest('[data-cat]'); if (!b || b.disabled) return;
     S.cat = b.dataset.cat; S.page = 1; renderChips(); renderFeed();
   });
   $('#vChips').addEventListener('click', e => {

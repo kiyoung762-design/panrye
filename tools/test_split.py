@@ -78,8 +78,14 @@ try:
         pg.wait_for_timeout(300)
         R["criminal_count"] = pg.inner_text("#count").split("\n")[0]
         R["criminal_cards"] = pg.locator("#list .card").count()
-        pg.click('#catChips [data-cat="all"]')
-        pg.wait_for_timeout(250)
+        # 분야 '전체' 칩은 사용자 요청으로 비활성화 — 눌러도 분야가 그대로인지 확인
+        R["all_chip_disabled"] = pg.eval_on_selector('#catChips [data-cat="all"]', "e=>!!e.disabled")
+        R["all_chip_click_blocked"] = pg.evaluate(
+            "(()=>{const b=document.querySelector('#catChips [data-cat=\\\"all\\\"]');b.click();"
+            "const on=document.querySelector('#catChips .chip.on');return on?on.dataset.cat:''})()") == "criminal"
+        pg.reload(wait_until="domcontentloaded")   # 새로고침하면 기본 '전체'(S.cat='all') 목록으로 돌아온다
+        pg.wait_for_selector("#list .card", timeout=25000)
+        pg.wait_for_timeout(300)
 
         # ③ 검색
         pg.fill("#q", "전세사기")
@@ -133,6 +139,13 @@ try:
         pg.wait_for_selector(".spp-sheet", timeout=8000)
         R["pro_sheet"] = pg.locator(".spp-sheet").count() > 0
         R["pro_plans"] = pg.locator(".spp-plan").count()
+        sheet_txt = pg.inner_text(".spp-sheet")
+        want_total = f"{meta['total']:,}건"
+        R["pro_sheet_shows_total"] = want_total in sheet_txt
+        R["pro_sheet_has_old_7800"] = ("7,800" in sheet_txt) or ("7800" in sheet_txt)
+        R["pro_sheet_has_trial"] = ("3일" in sheet_txt) or ("무료 체험" in sheet_txt)
+        R["pro_feats"] = [s.strip() for s in pg.locator(".spp-feats span").all_inner_texts()]
+        R["trial_hours"] = pg.evaluate("window.SEMOPRO.CONFIG.TRIAL_HOURS")
         pg.screenshot(path=f"{SHOT}/split-3-PRO.png")
         pg.keyboard.press("Escape")
         pg.wait_for_timeout(200)
@@ -152,6 +165,9 @@ finally:
 print(json.dumps(R, ensure_ascii=False, indent=1))
 ok = (not R["console_errors"] and not R["request_failed"]
       and R["modal_summary_lines"] >= 3 and R["modal_raw_len"] > 80
-      and R["chat_has_points"] and R["chat_has_evidence"] and R["cards_first_page"] > 0)
+      and R["chat_has_points"] and R["chat_has_evidence"] and R["cards_first_page"] > 0
+      and R["all_chip_disabled"] and R["all_chip_click_blocked"]
+      and R["pro_sheet_shows_total"] and not R["pro_sheet_has_old_7800"]
+      and not R["pro_sheet_has_trial"] and R["trial_hours"] == 0)
 print("검수", "통과" if ok else "실패")
 sys.exit(0 if ok else 1)

@@ -70,6 +70,7 @@ img{display:block;max-width:100%}
   transition:.15s;
 }
 .chip.on{background:linear-gradient(180deg,#f8ca6b,#e0a02a);color:#201607;border-color:transparent;box-shadow:0 4px 14px rgba(224,160,42,.28)}
+.chip[disabled]{cursor:default;pointer-events:none}
 .chips.sub .chip{font-size:12px;padding:6px 11px;font-weight:600}
 .chips.sub .chip.on{background:rgba(246,189,74,.16);color:var(--gold);border-color:rgba(246,189,74,.45);box-shadow:none}
 

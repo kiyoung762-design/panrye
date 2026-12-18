@@ -30,7 +30,7 @@
     PRICE_MONTHLY: 2500,          // 월 구독료(원) — 기영님이 정한 가격
     PRICE_YEARLY: 25000,          // 연 구독료(원) — 월 2,500원 × 10개월(2개월 무료)
     PRODUCT_NAME: "세모판 PRO",
-    TRIAL_HOURS: 72,              // 가입 후 3일 무료 체험(출시 후 흐름)
+    TRIAL_HOURS: 0,               // 무료 체험 없음 — 사용자 요청으로 '3일 무료 체험' 비활성화(0이면 체험 시작 안 함)
     BILLING_CYCLE_DAYS: 30,
 
     // 열람 게이트. PG 심사·사업자등록 전에는 절대 켜지 않는다.
@@ -74,12 +74,36 @@
   function now() { return Date.now(); }
   function won(n) { return n.toLocaleString("ko-KR") + "원"; }
   function keyReady() { return !!(CONFIG.TOSS_CLIENT_KEY && CONFIG.TOSS_CLIENT_KEY.length > 10); }
-  function trialEndsAt() { return doc && doc.trialStartedAt ? doc.trialStartedAt + CONFIG.TRIAL_HOURS * 3600 * 1000 : 0; }
+
+  /* 판례 총 건수 — data/index.json 을 읽은 앱의 S.total(또는 data/meta.json 의 total)을 그대로 쓴다.
+     매일 새벽 확장으로 건수가 늘어도 구독 안내 숫자가 저절로 따라간다(하드코딩 금지). */
+  var metaTotal = 0;
+  function totalCount() {
+    try { if (typeof S !== "undefined" && S && S.total) return S.total; } catch (e) {}
+    if (window.SEMOTOTAL) return window.SEMOTOTAL;
+    return metaTotal;
+  }
+  function totalTxt() {
+    var n = totalCount();
+    return n ? n.toLocaleString("ko-KR") + "건" : "전체";
+  }
+  function loadMetaTotal() {
+    try {
+      fetch("data/meta.json").then(function (r) { return r.json(); }).then(function (d) {
+        if (d && d.total) { metaTotal = d.total; if (overlay) render(); }
+      }).catch(function () {});
+    } catch (e) {}
+  }
+
+  function trialEndsAt() {
+    if (!CONFIG.TRIAL_HOURS || !doc || !doc.trialStartedAt) return 0;
+    return doc.trialStartedAt + CONFIG.TRIAL_HOURS * 3600 * 1000;
+  }
 
   /* 'trialing' | 'active' | 'none' — 출시 후 게이트가 쓰는 값 */
   function status() {
     if (doc && doc.status === "active") return "active";
-    if (doc && doc.trialStartedAt && now() < trialEndsAt()) return "trialing";
+    if (doc && doc.trialStartedAt && trialEndsAt() && now() < trialEndsAt()) return "trialing";
     return "none";
   }
   /* 게이트가 닫혀 있으면(출시 전) 누구나 통과 */
@@ -135,7 +159,7 @@
   function bodyHTML() {
     var p = PLANS[selectedPlan];
     var m = METHODS.filter(function (x) { return x.id === selectedMethod; })[0] || METHODS[0];
-    var trial = Math.round(CONFIG.TRIAL_HOURS / 24);
+    var tot = totalTxt();
     return '' +
       '<p class="spp-ready"><span>ⓘ</span><span>정식 결제 <b>오픈 준비 중</b> — PG 심사가 끝나면 이 화면에서 바로 결제할 수 있어요. 그동안 판례·변론 도우미는 지금처럼 모두 무료입니다.</span></p>' +
 
@@ -156,11 +180,11 @@
       '</div>' +
 
       '<div class="spp-feats">' +
-        '<span><i>✓</i> 판례 전체 무제한 열람 — 원문·판시사항·판결요지</span>' +
-        '<span><i>✓</i> 변론 도우미 7,800가지 상황·쟁점 조합 전부</span>' +
+        '<span><i>✓</i> 실제 판례 ' + tot + ' 무제한 열람 — 원문·판시사항·판결요지</span>' +
+        '<span><i>✓</i> 변론 도우미 상황·쟁점 조합 전부 — 판례 ' + tot + '에서 근거 검색</span>' +
         '<span><i>✓</i> 판례별 서식왕 서식 바로 받기(예정)</span>' +
         '<span><i>✓</i> 광고 없이 빠른 화면</span>' +
-        '<span><i>✓</i> 가입 후 ' + trial + '일 무료 체험 · 언제든 해지</span>' +
+        '<span><i>✓</i> 언제든 해지</span>' +
       '</div>' +
 
       '<p class="spp-label">결제수단</p>' +
@@ -344,8 +368,9 @@
     openPlans();
   }, true);
 
-  /* ── 3일 체험 시작 (출시 후 흐름 — 게이트를 켠 뒤에 쓰인다) ──────────── */
+  /* ── 무료 체험 — 사용자 요청으로 비활성화(TRIAL_HOURS = 0). 켜기 전에는 시작하지 않는다. ── */
   function startTrial() {
+    if (!CONFIG.TRIAL_HOURS) { showToast("무료 체험은 운영하지 않습니다"); return; }
     var t = now();
     doc = { subscription: "trialing", status: "trialing", trialStartedAt: t, trialEndsAt: t + CONFIG.TRIAL_HOURS * 3600 * 1000 };
     showToast("무료 체험 시작! " + (CONFIG.TRIAL_HOURS / 24) + "일 동안 모든 판례가 열려 있어요");
@@ -448,6 +473,8 @@
   function init() {
     injectCSS();
     handleRedirect();
+    loadMetaTotal();
+    window.addEventListener("semototal", function () { if (overlay) render(); });
     var btn = document.getElementById("proBtn");
     if (btn) btn.addEventListener("click", function () { openPlans(); });
   }
