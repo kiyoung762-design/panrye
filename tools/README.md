@@ -7,7 +7,8 @@
 | `pick_targets.py` / `pick_targets2.py` / `pick_targets3.py` | 검색 후보에서 카테고리별로 고르게 수집 대상 목록 생성 |
 | `disputes.py` | 만화 말풍선(`comic_a` ↔ `comic_b`) — 분야·사건명·쟁점 키워드로 원고 측 주장 대 상대방 반박 다툼 대화 생성 |
 | `build.py` | 원문에서 분야·결론 배지·쟁점·요약·말풍선(`disputes.py`)·서식 검색어를 뽑아 가벼운 인덱스 `data/index.json`, 판례별 조각 `data/chunks/*.json`, `data/meta.json` 생성 |
-| `deep_generic.py` | 대법원 전용(`curtKnd=400201`) 넓은 검색어의 깊은 페이지 수집 → `data/raw/search4_<분야>.json` (기존 DEEP 검색어가 50쪽 안팎에서 끝나 후보를 넓히려고 추가) |
+| `deep_generic.py` | 대법원 전용(`curtKnd=400201`) 넓은 검색어의 깊은 페이지 수집 → `data/raw/search4_<분야>.json` (기존 DEEP 검색어가 50쪽 안팎에서 끝나 후보를 넓히려고 추가). 5만 건 확장 때 `전원합의체 판결`·`처분청승소` 등 사건번호 표기와 추가 넓은 검색어 45개를 더했다 |
+| `deep_months.py` | 대법원 판례를 선고일자 `YYYY-MM-DD ~ YYYY-MM-DD` 월 단위로 잘라 빈 검색어(전체)로 훑어 `data/raw/search4_<분야>.json`에 합침 — 검색어당 1,000건 페이징 상한을 피해 오래된 판례까지 후보를 넓힌다 (받은 달·쪽은 `data/raw/month_pages_done.json`) |
 | `daily_expand.py` | 매일 확장(재개 가능): 후보 선별 → 본문 병렬 수집 → 조각 빌드 → (옵션) 푸시. `data/progress.json`에 목표 50,000건 대비 진행 기록 |
 | `test_split.py` | 조각 분할 구조 검수(목록·검색·필터·상세 지연 로딩·변론 도우미·PRO·출처, 콘솔 오류 0) |
 

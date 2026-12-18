@@ -31,7 +31,7 @@ const VGROUPS = [
 ];
 const VCLS = { 유죄: 'b-you', 무죄: 'b-mu', 인용: 'b-in', 기각: 'b-gi', 파기: 'b-pa', 각하: 'b-gak', 기타: 'b-etc' };
 
-const DATA_VER = '20261218-19';
+const DATA_VER = '20261218-21';
 const CATNM = {};
 CATS.forEach(([k, n]) => { CATNM[k] = n; });
 /* 판결 이름 → 색 그룹 (도구 build.py 의 VGROUP 과 같다) */
@@ -928,11 +928,61 @@ function bind() {
   $('#openChat').addEventListener('click', () => setView('chat'));
 }
 
+/* ── 오늘 방문자 수 — 무료 경량 카운터(하루 1회 +1, 이후 조회). 실패해도 앱은 그대로 동작 ── */
+const VISIT_API = 'https://abacus.jasoncameron.dev';
+const VISIT_NS = 'semopan-app';
+function kstDayKey() {
+  try {
+    return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+  } catch (e) {
+    const d = new Date();
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  }
+}
+async function initTodayVisitors() {
+  const pill = $('#todayVisitors'), num = $('#todayCount');
+  if (!pill || !num) return;
+  try {
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+    const day = kstDayKey();
+    const key = 'semopan-daily-' + day;
+    const seenKey = 'semopan_visit_' + day;
+    let seen = false;
+    try { seen = localStorage.getItem(seenKey) === '1'; } catch (e) {}
+    if (!seen) { try { seen = sessionStorage.getItem(seenKey) === '1'; } catch (e) {} }
+    let ctl = null, timer = null;
+    try {
+      if (typeof AbortController !== 'undefined') {
+        ctl = new AbortController();
+        timer = setTimeout(() => { try { ctl.abort(); } catch (e) {} }, 4500);
+      }
+    } catch (e) {}
+    let r;
+    try {
+      r = await fetch(VISIT_API + '/' + (seen ? 'get' : 'hit') + '/' + VISIT_NS + '/' + encodeURIComponent(key),
+        { method: 'GET', cache: 'no-store', keepalive: true, signal: ctl ? ctl.signal : undefined });
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+    if (!r || !r.ok) return;
+    const d = await r.json();
+    const n = Number(d && (d.value !== undefined ? d.value : d.count));
+    if (!isFinite(n) || n < 0) return;
+    num.textContent = n.toLocaleString('ko-KR');
+    pill.hidden = false;
+    if (!seen) {
+      try { localStorage.setItem(seenKey, '1'); } catch (e) {}
+      try { sessionStorage.setItem(seenKey, '1'); } catch (e) {}
+    }
+  } catch (e) { /* 오프라인·차단·실패 시에는 조용히 표시하지 않음 */ }
+}
+
 /* ── 시작 ─────────────────────────────── */
 load().catch(err => {
   $('#list').innerHTML = `<div class="empty"><b>판례 데이터를 불러오지 못했습니다</b>${esc(err.message)}</div>`;
 });
 bind();
+initTodayVisitors();
 try {
   if (new URLSearchParams(location.search).get('tab') === 'chat') setView('chat');
 } catch (e) {}
