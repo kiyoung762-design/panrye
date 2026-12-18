@@ -12,7 +12,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="assets/icons/icon-192.png">
 <link rel="apple-touch-icon" href="assets/icons/icon-192.png">
-<link rel="stylesheet" href="styles.css?v=21">
+<link rel="stylesheet" href="styles.css?v=22">
 <script>/* 오프닝 화면을 이미 본 세션이면 깜빡임 없이 건너뛴다 */try{var _seen=sessionStorage.getItem('semopan_opening_v3')==='1';var _force=/(^|[?&])opening=1/.test(location.search);if(_seen&&!_force)document.documentElement.className+=' splash-skip';}catch(e){}</script>
 </head>
 <body>
@@ -136,6 +136,7 @@
     </span>
     <span class="sgo" aria-hidden="true">↗</span>
   </a>
+  <button type="button" class="teaserbar" id="teaserBar" hidden></button>
 </div>
 
 <!-- ═══ 판례 찾기 ═══ -->
@@ -171,6 +172,7 @@
 <!-- ═══ 변론 도우미 ═══ -->
 <div id="view-chat" class="view" hidden>
   <div class="chatwrap">
+    <div id="chatLock" class="chatlock" hidden></div>
     <div class="intro">
       <h2>⚖️ 내 사건 변론 도우미</h2>
       <p>사건 상황을 적어 주세요. 세모판이 실제 판례를 찾아 <b>유리한 주장 · 상대방 반박 · 증거 · 서식</b> 순서로 변론을 정리합니다.</p>
@@ -219,6 +221,7 @@
   <p class="fsrc"><span aria-hidden="true">🏛️</span> 판례 출처 — 법제처 국가법령정보센터(law.go.kr) 공개 판례</p>
   <p class="fnote">대법원·각급 법원 판결문 원문에서 가져왔으며, 창작·각색된 사례는 없습니다.</p>
   <p class="fwarn">⚠️ 요약·해설은 참고용이며 법률 자문이 아닙니다. 실제 사건은 변호사와 상담하세요.</p>
+  <button type="button" class="teaserfoot" id="teaserFoot" hidden></button>
   <p class="fmeta">세모판 · 세상에 모든 판례를 한눈에</p>
 </footer>
 
@@ -229,7 +232,7 @@
 </nav>
 
 <div class="modal" id="modal"></div>
-<script src="app.js?v=31"></script>
-<script src="pro.js?v=3"></script>
+<script src="app.js?v=32"></script>
+<script src="pro.js?v=4"></script>
 </body>
 </html>

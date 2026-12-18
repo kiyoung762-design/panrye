@@ -144,6 +144,9 @@ try:
         R["pro_sheet_shows_total"] = want_total in sheet_txt
         R["pro_sheet_has_old_7800"] = ("7,800" in sheet_txt) or ("7800" in sheet_txt)
         R["pro_sheet_has_trial"] = ("3일" in sheet_txt) or ("무료 체험" in sheet_txt)
+        R["pro_sheet_has_teaser"] = "3일 맛보기" in sheet_txt
+        R["pro_sheet_has_no_free_trial_wording"] = "무료 체험" not in sheet_txt
+        R["teaser_bar"] = pg.inner_text("#teaserBar .tb-tx") if pg.locator("#teaserBar").count() else ""
         R["pro_feats"] = [s.strip() for s in pg.locator(".spp-feats span").all_inner_texts()]
         R["trial_hours"] = pg.evaluate("window.SEMOPRO.CONFIG.TRIAL_HOURS")
         pg.screenshot(path=f"{SHOT}/split-3-PRO.png")
@@ -168,6 +171,7 @@ ok = (not R["console_errors"] and not R["request_failed"]
       and R["chat_has_points"] and R["chat_has_evidence"] and R["cards_first_page"] > 0
       and R["all_chip_disabled"] and R["all_chip_click_blocked"]
       and R["pro_sheet_shows_total"] and not R["pro_sheet_has_old_7800"]
-      and not R["pro_sheet_has_trial"] and R["trial_hours"] == 0)
+      and R["pro_sheet_has_teaser"] and R["pro_sheet_has_no_free_trial_wording"] and R["trial_hours"] == 0
+      and "3일 맛보기" in R["teaser_bar"])
 print("검수", "통과" if ok else "실패")
 sys.exit(0 if ok else 1)
