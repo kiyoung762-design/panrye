@@ -61,7 +61,7 @@ git add data && git commit -m "판례 갱신" && git push
 >
 > `tools/daily_expand.py`는 **재개 가능**합니다 — `data/raw/prec_<seq>.json`이 이미 있으면 다시 받지 않으므로, 중간에 끊겨도 다음 실행이 이어서 받습니다. `data/progress.json`에 목표(기본 50,000건)와 실행 이력이 쌓이고, 목표에 닿으면 스스로 완료를 알립니다.
 >
-> 검수: `python3 tools/test_split.py`(목록·검색·분야 필터·상세 지연 로딩·변론 도우미·PRO·출처 표기), `python3 tools/test_teaser.py`(3일 맛보기·잠금 카드·PRO 모달·한도 공유), `python3 tools/test_low.py`(1·2심 30,198건·심급 필터/배지·광주지법/광주고법/서울고법 검색·상세 `이유` 원문·콘솔 오류/HTTP 오류 0), `python3 tools/test_adm.py`(행정심판 15,405건·출처 필터 6종·총 101,611건·오프닝 음성 재생/사운드 OFF/자동재생 차단 폴백·콘솔 오류/HTTP 오류 0), `python3 tools/test_expc.py`(법령해석례 8,041건·출처 필터 7종·총 109,652건·질의요지/회답/이유 상세·검색·PRO 숫자·콘솔 오류/HTTP 오류 0) — 로컬은 `LD_LIBRARY_PATH=/workspace/.sysroot/root/usr/lib/x86_64-linux-gnu`, 라이브는 주소를 인자로.
+> 검수: `python3 tools/test_split.py`(목록·검색·분야 필터·상세 지연 로딩·변론 도우미·PRO·출처 표기), `python3 tools/test_teaser.py`(3일 맛보기·잠금 카드·PRO 모달·한도 공유), `python3 tools/test_low.py`(1·2심 30,198건·심급 필터/배지·광주지법/광주고법/서울고법 검색·상세 `이유` 원문·콘솔 오류/HTTP 오류 0), `python3 tools/test_adm.py`(행정심판 15,405건·출처 필터 7종·총 109,652건·오프닝 음성 재생/사운드 OFF/자동재생 차단 폴백·콘솔 오류/HTTP 오류 0), `python3 tools/test_expc.py`(법령해석례 8,041건·출처 필터 7종·총 109,652건·질의요지/회답/이유 상세·검색·PRO 숫자·콘솔 오류/HTTP 오류 0) — 로컬은 `LD_LIBRARY_PATH=/workspace/.sysroot/root/usr/lib/x86_64-linux-gnu`, 라이브는 주소를 인자로.
 
 ## 3일 맛보기 → PRO 구독 (세모판 PRO)
 

@@ -1,10 +1,10 @@
 """세모판 — 5단계: 국민권익위원회 중앙행정심판위원회 행정심판재결례 15,405건 통합 + 오프닝 음성 검수 (Playwright 390×844).
 
 확인하는 것
-- 표지 숫자 101,611건(10만 건 돌파) · 출처에 중앙행정심판위원회 포함
-- 출처 필터 6개(법원 80,481 / 헌재 3,000 / 소비자분쟁조정 1,742 / 금융분쟁조정 983 / 행정심판 15,405)
+- 표지 숫자 실측 총 건수 · 출처에 중앙행정심판위원회 포함
+- 출처 필터 7개(법원 80,481 / 헌재 3,000 / 소비자분쟁조정 1,742 / 금융분쟁조정 983 / 행정심판 15,405 / 법령해석례 8,041)
 - 행정심판 카드 `행정심판` 배지 · 상세 원문(주문·청구취지·이유)·국민권익위원회 메타·원문 링크(law.go.kr deccInfoP.do)
-- 행정심판 검색(영업정지·정보공개 등), 변론 도우미·PRO 모달의 총 건수(101,611), 옛 숫자 없음
+- 행정심판 검색(영업정지·정보공개 등), 변론 도우미·PRO 모달의 총 건수(동적), 옛 숫자 없음
 - 오프닝 음성: intro_ko.mp3 HTTP 200 · 길이 · 표지 탭 닫힘 시 1회 재생 · 사운드 OFF 시 미재생 · 자동 닫힘 차단 시 첫 터치에 1회 재생(중복 0)
 - 콘솔 오류 0 · 실패 요청 0 · HTTP 4xx/5xx 0
 - 캡처: /workspace/downloads/semopan-100k-{cover,home,detail,helper}.png
@@ -53,12 +53,13 @@ LIVE = "127.0.0.1" not in BASE
 srv = None if LIVE else serve()
 
 meta = json.load(open(ROOT + "/data/meta.json", encoding="utf-8"))
-TOTAL = meta["total"]            # 101,611
+TOTAL = meta["total"]            # 109,652
 CC = meta["cc_total"]            # 3,000
 KCA = meta["kca_total"]          # 1,742
 FSS = meta["fss_total"]          # 983
 ADM = meta["adm_total"]          # 15,405
-COURT = TOTAL - CC - KCA - FSS - ADM   # 80,481
+EXPC = meta["expc_total"]        # 8,041
+COURT = TOTAL - CC - KCA - FSS - ADM - EXPC   # 80,481
 LOCAL_MP3 = ROOT + "/assets/audio/intro_ko.mp3"
 
 AUDIO_HOOK = """
@@ -136,6 +137,8 @@ try:
         R["count_kca"] = pick("#sChips", "소비자분쟁조정")
         R["count_fss"] = pick("#sChips", "금융분쟁조정")
         R["count_adm"] = pick("#sChips", "행정심판")
+        pg.click('#sChips .chip:has-text("행정심판")')
+        pg.wait_for_timeout(350)
         R["adm_cards"] = pg.locator("#list .card").count()
         R["adm_badges"] = pg.locator("#list .card .adm-tag").count()
         R["adm_badge_txt"] = pg.locator("#list .card .adm-tag").first.inner_text().strip()
@@ -205,7 +208,7 @@ try:
         pg.wait_for_timeout(300)
         sheet = pg.inner_text(".spp-sheet")
         R["pro_has_total"] = f"{TOTAL:,}건" in sheet
-        R["pro_no_old"] = all(x not in sheet for x in ("86,206", "85,223", "55,025", "53,283", "40,744", "30,713", "7,800"))
+        R["pro_no_old"] = all(x not in sheet for x in ("101,611", "86,206", "85,223", "55,025", "53,283", "40,744", "30,713", "7,800"))
         pg.keyboard.press("Escape")
         pg.wait_for_timeout(200)
 
@@ -303,13 +306,13 @@ finally:
 print(json.dumps(R, ensure_ascii=False, indent=1))
 plays_tap = R["plays_after_tap_close"]
 ok = (
-    R["splash_badge"] == f"판례·헌재·분쟁조정 {TOTAL:,}건"
+    R["splash_badge"] == f"세모판 수록 {TOTAL:,}건"
     and "중앙행정심판위원회" in R["splash_src"]
     and R["splash_badge_box"]["right"] <= R["splash_badge_box"]["vw"]
     and R["splash_badge_box"]["sw"] <= R["splash_badge_box"]["cw"] + 1
     and R["plays_before_close"] == 0
     and len(plays_tap) == 1 and "intro_ko.mp3" in plays_tap[0]["src"] and R["play_ok_after_tap"] >= 1
-    and R["src_chips"] == ["출처 전체", "법원 판례", "헌재 결정례", "소비자분쟁조정", "금융분쟁조정", "행정심판"]
+    and R["src_chips"] == ["출처 전체", "법원 판례", "헌재 결정례", "소비자분쟁조정", "금융분쟁조정", "행정심판", "법령해석례"]
     and R["count_전체"] == f"{TOTAL:,}"
     and R["count_법원"] == str(COURT) and R["count_헌재"] == str(CC) and R["count_kca"] == str(KCA)
     and R["count_fss"] == str(FSS) and R["count_adm"] == str(ADM)
