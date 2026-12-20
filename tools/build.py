@@ -840,6 +840,179 @@ def comic_of(cat, key_point, holding, verdict, order="", issues="", name="", ful
     return disputes.dispute_of(cat, name, issues, holding, full, cid)
 
 
+# ── 헌법재판소 결정례 (detc_*.json) ─────────────────────────────
+# 분야 분류: 사건명 우선. 사건명이 일반적(기소유예처분취소 등)이면 사건명 규칙에 걸리고,
+# 그래도 없으면 civil(민사·재산)로 둔다. (law.go.kr 헌재결정례 원문 그대로)
+DETC_RULES = [
+    ("admin", re.compile(r"세금|조세|국세|지방세|소득세|법인세|상속세|증여세|부가가치세|재산세|종합부동산세|관세|지방교부세|지방소비세")),
+    ("criminal", re.compile(r"형법|형사소송법|형의\s*집행|기소유예|치료감호|보호관찰|성폭력|성범죄|마약|도박|사기|횡령|배임|폭행|상해|협박|절도|교도소|구치소|과밀수용|수용자|가석방|소년법|특정범죄|성매매|스토킹|데이트폭력|가정폭력|아동학대|범죄|형소법|형사\s*보상|피해자|변호사법")),
+    ("traffic", re.compile(r"도로교통|자동차|운전|교통|여객자동차|화물자동차|주차|운수|철도|항공")),
+    ("labor", re.compile(r"근로|노동|임금|해고|퇴직|산재|산업재해|직업|취업|노동조합|파업|고용보험|최저임금|노사|근로복지|산업안전|중대재해")),
+    ("defamation", re.compile(r"명예훼손|모욕|표현의\s*자유|언론|방송|신문|집회|시위|결사|정보통신망|게시글|댓글|학문의\s*자유|예술의\s*자유|출판|저작권|초상권|사생활|개인정보|정보\s*기본권|알\s*권리|정보공개|통신의\s*자유|성명권|퍼블리시티|광고")),
+    ("family", re.compile(r"혼인|이혼|양육|친권|상속(?!세)|유언|유류분|가족|배우자|입양|성년후견|친생자|재산분할|가사|가족관계")),
+    ("medical", re.compile(r"의료|병원|의사|간호|보건|진료|수술|약사|의약품|혈액|장기이식|감염|건강보험|요양급여|응급의료|마취|분만|치과|한의")),
+    ("housing", re.compile(r"주택|분양|재건축|재개발|임대주택|지역주택조합|주거|도시\s*및\s*주거환경|빈집|정비사업|공공주택|임대차|전세")),
+    ("estate", re.compile(r"부동산|토지|소유권|수용|보상|국토의\s*계획|건축법|개발행위|재산권|등기|물권|민법|가등기|지상권|공유|점유|매매")),
+    ("build", re.compile(r"건설|공사|도급|하도급|시공|건설업|설비|건축|감리")),
+    ("insurance", re.compile(r"보험")),
+    ("admin", re.compile(r"선거|공직선거|정당|지방자치|행정|처분|면허|영업|과징금|복지|사회보장|보조금|국가배상|평등권|차별|외국인|난민|병역|국방|군인|군무원|양심|헌법소원|예산|조례|시행령|고시|훈령|공직|국가유공자|보훈|장애인|노인|아동|청소년|복무|교육|학교|학생|입시|대학|교원|교수|연금|공무원|지방|사회|산업|중소기업|연구|과학|체육|문화|국가|공공|정부|시험|자격|징계|안보|전기|가스|수도|환경|폐기물|산림|농업|수산|축산|식품|위생|소방|경찰|검찰|법무|법원|재판|소송|국회|의원|탄핵|조약|통일|북한|주민")),
+]
+
+
+def classify_detc(name):
+    for cat, rx in DETC_RULES:
+        if rx.search(name or ""):
+            return cat
+    return "civil"
+
+
+def strip_cc_junk(t):
+    return re.split(r"첨부\s*파일\s*다운로드|첨부파일\s*다운로드", t or "")[0].strip()
+
+
+def extract_cc_section(text, a, b=None):
+    """헌재결정문의 【주 문】/[주 문]/【주 문〕 … 표기를 모두 받아들인다."""
+    if b:
+        mm = re.search(r"[【\[]\s*" + a + r"\s*[】\]〕]?\s*(.*?)(?=[【\[]\s*" + b + r"\s*[】\]〕]?|$)",
+                       text or "", re.S)
+    else:
+        mm = re.search(r"[【\[]\s*" + a + r"\s*[】\]〕]?\s*(.*)$", text or "", re.S)
+    return strip_cc_junk(mm.group(1)) if mm else ""
+
+
+def cc_lead_off(t):
+    t = clean(t)
+    for _ in range(4):
+        t2 = re.sub(r"^\s*(?:사건\s*개요\s*|\(?\d{1,2}\)\s*|\d+\.\s*|[가-힣]\.\s*|\d{4}헌[가-힣]+\d+\s+)", "", t)
+        t2 = t2.strip()
+        if t2 == t:
+            break
+        t = t2
+    return t
+
+
+def cc_first_sentence(text, limit=110):
+    ss = cc_sents(text, 2200)
+    if ss:
+        return tidy(ss[0], limit)
+    t = cc_lead_off(text)
+    if not t:
+        return ""
+    return first_sentence(t, limit)
+
+
+def verdict_detc(result, order, full):
+    v = clean(result).replace(",", "·")
+    if v and v != "기타":
+        return v
+    o = order or extract_cc_section(full, "주\\s*문", "이\\s*유")
+    if "헌법불합치" in o:
+        return "헌법불합치"
+    if "각하" in o and not re.search(r"(기각|위헌|합헌|인용)", o):
+        return "각하"
+    if "기각" in o and not re.search(r"(위헌|합헌|인용)", o):
+        return "기각"
+    if re.search(r"헌법에\s*위반(?:된다|됨|하는|합니다)", o) and "위반되지" not in o:
+        return "위헌"
+    if re.search(r"위반되지\s*아니한다|합헌", o):
+        return "합헌"
+    if "인용" in o:
+        return "인용"
+    if "각하" in o:
+        return "각하"
+    if "기각" in o:
+        return "기각"
+    if "위헌" in o:
+        return "위헌"
+    if v:
+        return v
+    return "기타"
+
+
+def vgroup_detc(v):
+    v = str(v or "")
+    if re.search(r"인용|위헌|헌법불합치", v):
+        return "인용"
+    if re.search(r"합헌|기각", v):
+        return "기각"
+    if "각하" in v:
+        return "각하"
+    return "기타"
+
+
+CC_LEAD = re.compile(r"^(?:그러나|따라서|그런데|다만|한편|결론적으로|이에)\s*,?\s*")
+
+
+def cc_sents(text, cap=2600):
+    t = cc_lead_off(strip_cc_junk(text))[:cap]
+    t = re.sub(r"(\d+\.\s*사건\s*개요)\s*", " ", t)
+    t = re.sub(r"【[^】]{1,14}】|\[[^\]]{1,20}\]", " ", t)
+    out = []
+    # 날짜(2021. 5. 4.) 안의 마침표에서는 끊지 않는다 — 문장 끝이 '다/요'로 끝날 때만 나눈다
+    for p in re.split(r"(?<=[다요]\.)\s+(?=[가-힣A-Z0-9(「『])|(?<=[?!])\s+|\n+", t):
+        p = cc_lead_off(p)
+        p = re.sub(r"\s+", " ", p).strip()
+        if len(p) >= 18 and not re.search(r"(첨부|다운로드|목록)", p):
+            out.append(p)
+    return out
+
+
+def summary_detc(cat, name, court, date, kind, kp, verdict, order_short, issues, holding, reason, full):
+    """헌재 결정례 3줄 요약 — ①무슨 일 ②헌법재판소가 따진 점 ③결과"""
+    rs = strip_cc_junk(reason or "") or strip_cc_junk(full or "")
+    m = re.search(r"(?:^|\n|\s)1\.\s*사건\s*개요\s*(.*?)(?=\s2\.\s*[가-힣]|\sⅡ\.\s*[가-힣]|\Z)", rs, re.S)
+    synopsis = m.group(1) if m else ""
+    pool = cc_sents(synopsis) or cc_sents(issues) or cc_sents(holding) or cc_sents(rs)
+    if pool:
+        line1 = tidy(plain_party(pool[0], cat), 96)
+        if not line1.endswith(("다.", "요.", "?", "…")):
+            line1 = line1.rstrip(". ") + " 사안입니다."
+    else:
+        line1 = f"{name} 사안입니다." if name else f"{CAT_NAME.get(cat, ('법률', ''))[0]} 사안입니다."
+
+    has_sec = bool(clean(issues) or clean(holding))
+    if not has_sec:
+        # 판시사항·결정요지가 없는 결정(주로 기소유예처분취소 등) — 이유 마지막 문장(헌재 판단)을 쓴다
+        rsent = [CC_LEAD.sub("", tidy(plain_party(x, cat), 108)) for x in cc_sents(rs) if len(x) >= 24]
+        pick = ""
+        for x in reversed(rsent):
+            if re.search(r"(판단|위반|침해|아니한다|없다|각하|기각|정당|합헌|위헌|인정|볼\s*수\s*없|해당하지|이유\s*없)", x):
+                pick = x
+                break
+        if not pick and len(rsent) > 1:
+            pick = rsent[-1]
+        if pick and pick.replace(" ", "")[:16] != line1.replace(" ", "")[:16]:
+            line2 = f"헌법재판소는 {pick}"
+            if not line2.endswith((".", "?", "요", "다", "…")):
+                line2 += "라고 판단했습니다."
+        else:
+            line2 = f"{name} 사안의 쟁점입니다."
+    else:
+        issue = tidy(plain_party(kp or "", cat), 108)
+        issue = re.sub(r"^(?:법원이?\s*)?(?:따진\s*것은\s*)?", "", issue)
+        if not issue or issue.replace(" ", "")[:16] == line1.replace(" ", "")[:16]:
+            alt = []
+            for src in (holding, issues, rs):
+                alt = cc_sents(src)
+                if alt:
+                    break
+            for x in alt:
+                x = CC_LEAD.sub("", tidy(plain_party(x, cat), 108))
+                if len(x) >= 22 and x.replace(" ", "")[:16] != line1.replace(" ", "")[:16]:
+                    issue = x
+                    break
+        issue = CC_LEAD.sub("", issue)
+        legal = bool(re.search(r"(여부|법리|의미|요건|성립|해석|기준|책임|정당|위법|효력|한계|해당|인정|침해|위반|합헌|위헌|평등|자유|권리)", issue or ""))
+        if issue:
+            line2 = f"헌법재판소가 따진 것은 {issue}"
+            if not line2.endswith((".", "?", "요", "다", "…")):
+                line2 += "." if legal else "입니다."
+        else:
+            line2 = f"{CAT_NAME.get(cat, ('법률', ''))[0]} 사안의 쟁점입니다."
+    line3 = (f"결과는 {verdict}입니다. {order_short}" if order_short else f"결과는 {verdict}입니다.")
+    return [line1, line2, line3]
+
+
 def load_curated():
     p = os.path.join(ROOT, "data", "curated.json")
     if os.path.exists(p):
@@ -942,6 +1115,101 @@ def main():
         }
         rich.append(full)
         items.append(light)
+    # ── 헌법재판소 결정례 (data/raw/detc_*.json) ──────────────────
+    for path in sorted(glob.glob(os.path.join(RAW, "detc_*.json"))):
+        if os.path.basename(path) == "detc_list.json":
+            continue
+        r = json.load(open(path, encoding="utf-8"))
+        cid = "d" + str(r.get("detc_seq") or "")
+        if cid == "d":
+            cid = str(r.get("seq") or "")
+        raw_name = r.get("case_name") or ""
+        name = clean(re.sub(r"^[\d,]+\s+", "", raw_name))
+        name = re.sub(r"\[[^\]]*\]$", "", name).strip()
+        if not name or not cid:
+            continue
+        case_no = clean(r.get("case_no"))
+        ds = str(r.get("date") or "")
+        if re.match(r"^\d{8}$", ds):
+            date = f"{ds[:4]}-{ds[4:6]}-{ds[6:]}"
+        else:
+            date = ds or ""
+        court = "헌법재판소"
+        kind = "결정"
+        issues = strip_cc_junk(clean(r.get("issues")))
+        holding = strip_cc_junk(clean(r.get("holding")))
+        full = strip_cc_junk(r.get("full") or "")
+        order = strip_cc_junk(clean(r.get("order"))) or extract_cc_section(full, "주\\s*문", "이\\s*유")
+        reason = strip_cc_junk(r.get("reason") or "") or extract_cc_section(full, "이\\s*유")
+        if len(issues) + len(holding) + len(reason) + len(full) < 120:
+            continue        # 원문이 거의 빈 항목은 싣지 않는다
+        cat = classify_detc(name)
+        verdict = verdict_detc(r.get("result"), order, full)
+        vg = vgroup_detc(verdict)
+        if issues:
+            kp = key_point_of(issues)
+        elif holding:
+            kp = cc_first_sentence(holding, 110)
+        else:
+            kp = ""
+        if not kp:
+            kp = name[:110]
+        kp = cc_lead_off(kp)
+        order_short = order.split("다.")[0] + "다." if "다." in order else order
+        order_short = clean(order_short)[:150]
+        auto = summary_detc(cat, name, court, date, kind, kp, verdict, order_short, issues, holding, reason, full)
+        summary = auto
+        a, b = comic_of(cat, kp, holding or reason[:1500], verdict, order, issues, name, full, cid)
+        snip = clean(re.sub(r"^\d+\.\s*", "", order_short or ""))
+        if len(snip) < 24:
+            snip = kp
+        if len(snip) > SNIP_MAX:
+            snip = snip[:SNIP_MAX].rstrip(" ,·") + "…"
+        body = name + " " + kp + " " + issues + " " + holding + " " + reason[:1500]
+        tags = tag_text(body, VOCAB, VOCAB_ALL)
+        src = r.get("src") or f"https://www.law.go.kr/LSW/detcInfoP.do?detcSeq={cid[1:]}"
+        light = {
+            "id": cid,
+            "cat": cat,
+            "catnm": CAT_NAME[cat][0],
+            "name": name,
+            "court": court,
+            "date": date,
+            "kind": kind,
+            "case_no": case_no,
+            "verdict": verdict,
+            "vgroup": vg,
+            "key_point": kp,
+            "summary": summary,
+            "form_q": form_q(cat, name),
+            "evidence": EVIDENCE.get(cat, []),
+            "comic_a": a,
+            "comic_b": b,
+            "src": src,
+            "tags": tags,
+            "snip": snip,
+            "o": order_short,
+            "feat": 0,
+            "cc": True,
+        }
+        fullchunk = {
+            "id": cid,
+            "order": order[:1800],
+            "issues": issues[:6000],
+            "holding": holding[:7000],
+            "reason": reason[:6000],
+            "summary": summary,
+            "key_point": kp,
+            "form_q": light["form_q"],
+            "comic_a": light["comic_a"],
+            "comic_b": light["comic_b"],
+            "kind": kind,
+            "cc": True,
+            "src": src,
+        }
+        rich.append(fullchunk)
+        items.append(light)
+
     # 중복(사건번호+사건명) 정리
     seen, out = set(), []
     for it in items:
@@ -995,18 +1263,23 @@ def main():
         ])
     feat = [it["id"] for it in sorted([x for x in out if x["feat"]], key=lambda x: x["feat"])]
     kinds = {it["id"]: it["kind"] for it in out if it["kind"] != "판결"}
+    cc_ids = [it["id"] for it in out if it.get("cc")]
     meta = {
         "v": 2,
         "total": len(out),
+        "cc_total": len(cc_ids),
+        "cc": cc_ids,
         "updated": max((it["date"] for it in out), default=""),
         "built": __import__("datetime").date.today().isoformat(),
         "cats": {c: sum(1 for it in out if it["cat"] == c) for c in ORDER},
-        "source": "국가법령정보센터(law.go.kr) 공개 판례",
+        "source": "국가법령정보센터(law.go.kr) 공개 판례 · 헌법재판소 결정례",
     }
     index = {
         "v": 2,
         "built": meta["built"],
         "total": len(out),
+        "cc_total": len(cc_ids),
+        "cc": cc_ids,
         "cats": meta["cats"],
         "cols": COLS,
         "court": court_dict,

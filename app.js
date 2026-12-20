@@ -30,8 +30,17 @@ const VGROUPS = [
   ['기각', '기각'], ['파기', '파기·환송'], ['각하', '각하']
 ];
 const VCLS = { 유죄: 'b-you', 무죄: 'b-mu', 인용: 'b-in', 기각: 'b-gi', 파기: 'b-pa', 각하: 'b-gak', 기타: 'b-etc' };
+const SRCGROUPS = [['all', '출처 전체'], ['court', '법원 판례'], ['cc', '헌재 결정례']];
+/* 헌법재판소 결정례 결론(위헌·합헌·각하·인용 등) → 색 그룹 */
+function ccGroup(v) {
+  const t = String(v || '');
+  if (/인용|위헌|헌법불합치/.test(t)) return '인용';
+  if (/합헌|기각/.test(t)) return '기각';
+  if (/각하/.test(t)) return '각하';
+  return '기타';
+}
 
-const DATA_VER = '20261218-21';
+const DATA_VER = '20261220-cc1';
 const CATNM = {};
 CATS.forEach(([k, n]) => { CATNM[k] = n; });
 /* 판결 이름 → 색 그룹 (도구 build.py 의 VGROUP 과 같다) */
@@ -94,8 +103,8 @@ const EV_TOPIC = [
     '수술·시술 동의서', 'CT·MRI 등 영상 CD', '진료비 세부내역서', '의료분쟁조정중재원 감정 안내']]
 ];
 
-const S = { all: [], view: 'feed', cat: 'all', vg: 'all', q: '', page: 1, per: 24,
-            featured: [], kinds: {}, total: 0, modalId: null };
+const S = { all: [], view: 'feed', cat: 'all', vg: 'all', src: 'all', q: '', page: 1, per: 24,
+            featured: [], kinds: {}, total: 0, ccCount: 0, modalId: null };
 const $ = (s, r) => (r || document).querySelector(s);
 const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -116,25 +125,33 @@ const badge = (it) => `<span class="badge ${VCLS[it.vgroup] || 'b-etc'}">${esc(i
 const COLS = ['id', 'cat', 'name', 'court', 'date', 'case_no', 'verdict', 'form', 'snip', 'tags'];
 const CHUNK_CACHE = new Map();
 let TAGDICT = [];
+let CCSET = new Set();
 
 function rowToItem(row, d) {
   const verdict = d.verdict[row[6]] || '기타';
+  const id = row[0];
+  const cc = CCSET.has(id);
+  const detcSeq = cc ? String(id).replace(/^d/, '') : '';
   return {
-    id: row[0],
+    id: id,
     cat: row[1],
     catnm: CATNM[row[1]] || '기타',
     name: row[2],
-    court: d.court[row[3]] || '법원',
+    court: d.court[row[3]] || (cc ? '헌법재판소' : '법원'),
     date: row[4],
     case_no: row[5],
     verdict: verdict,
-    vgroup: VGROUP_OF[verdict] || '기타',
+    vgroup: cc ? ccGroup(verdict) : (VGROUP_OF[verdict] || '기타'),
     form_q: d.form[row[7]] || '고소장',
     snip: row[8] || '',
     /* 검색 꼬리표는 번호로만 저장돼 있다 → 여기서 낱말로 편다 */
     kw: String(row[9] || '').split(' ').filter(Boolean).map(i => TAGDICT[+i] || '').join(' '),
-    kind: (d.kinds && d.kinds[row[0]]) || '판결',
-    src: 'https://www.law.go.kr/LSW/precInfoP.do?precSeq=' + row[0] + '&viewCls=precInfoP'
+    kind: (d.kinds && d.kinds[id]) || (cc ? '결정' : '판결'),
+    cc: cc,
+    source: cc ? '헌법재판소' : '법원',
+    src: cc
+      ? 'https://www.law.go.kr/LSW/detcInfoP.do?detcSeq=' + detcSeq
+      : 'https://www.law.go.kr/LSW/precInfoP.do?precSeq=' + id + '&viewCls=precInfoP'
   };
 }
 
@@ -142,9 +159,11 @@ async function load() {
   const r = await fetch('data/index.json?v=' + DATA_VER);
   const d = await r.json();
   TAGDICT = d.tags || [];
+  CCSET = new Set(d.cc || []);
   S.all = d.items.map(row => rowToItem(row, d));
   S.kinds = d.kinds || {};
   S.total = d.total || S.all.length;
+  S.ccCount = (d.cc || []).length;
   window.SEMOTOTAL = S.total;
   try { window.dispatchEvent(new CustomEvent('semototal', { detail: S.total })); } catch (e) {}
   S.featured = pickFeatured(d.feat || []);
@@ -171,7 +190,7 @@ async function renderMeta() {
   await ensureSit();
   const el = $('#sitMeta');
   const n = SIT.types.length, m = SIT.mods.length, c = n * m;
-  if (el) el.textContent = `실제 판례 ${S.all.length.toLocaleString()}건에서 근거를 찾아 · 내 상황에 딱 맞는 변론을 정리합니다`;
+  if (el) el.textContent = `실제 판례·헌재결정 ${S.all.length.toLocaleString()}건에서 근거를 찾아 · 내 상황에 딱 맞는 변론을 정리합니다`;
 }
 
 function pickFeatured(order) {
@@ -213,13 +232,14 @@ function matchQ(it, q) {
   if (!q) return true;
   const tk = tokens(q);
   if (!tk.length) return true;
-  const hay = (it.name + ' ' + it.case_no + ' ' + it.snip + ' ' + it.kw + ' ' + it.catnm).toLowerCase();
+  const hay = (it.name + ' ' + it.case_no + ' ' + it.snip + ' ' + it.kw + ' ' + it.catnm + ' ' + it.court + (it.cc ? ' 헌재 헌법재판소 헌재결정 헌법재판소 결정례' : '')).toLowerCase();
   return tk.every(t => hitToken(hay, t));
 }
 function filtered() {
   return S.all.filter(it =>
     (S.cat === 'all' || it.cat === S.cat) &&
     (S.vg === 'all' || it.vgroup === S.vg) &&
+    (S.src === 'all' || (S.src === 'cc' ? !!it.cc : !it.cc)) &&
     matchQ(it, S.q));
 }
 
@@ -233,6 +253,8 @@ function renderChips() {
   }).join('');
   const v = $('#vChips');
   v.innerHTML = VGROUPS.map(([k, n]) => `<button class="chip${S.vg === k ? ' on' : ''}" data-vg="${k}">${n}</button>`).join('');
+  const sc = $('#sChips');
+  if (sc) sc.innerHTML = SRCGROUPS.map(([k, n]) => `<button class="chip${S.src === k ? ' on' : ''}" data-src="${k}">${n}</button>`).join('');
 }
 function cardHTML(it) {
   const snip = it.snip || it.name;
@@ -242,7 +264,7 @@ function cardHTML(it) {
     <div class="head">
       <img class="thumb" src="${sceneOf(it)}" alt="" loading="lazy" decoding="async">
       <div class="hcol">
-        <div class="rowtop"><span class="cat">${esc(it.catnm)}</span>${badge(it)}</div>
+        <div class="rowtop"><span class="cat">${esc(it.catnm)}</span>${it.cc ? '<span class="cc-tag">헌재 결정</span>' : ''}${badge(it)}</div>
         <h3>${esc(it.name)}</h3>
         <p class="meta">${esc(it.court)} · ${fmtDate(it.date)} · ${esc(it.case_no)}</p>
       </div>
@@ -255,7 +277,7 @@ function renderFeed() {
   const items = filtered();
   const list = $('#list');
   const shown = items.slice(0, S.page * S.per);
-  $('#count').innerHTML = `<b>${items.length.toLocaleString()}</b> 건 · 국가법령정보센터(law.go.kr) 실제 판례 원문 기준`;
+  $('#count').innerHTML = `<b>${items.length.toLocaleString()}</b> 건 · 국가법령정보센터(law.go.kr) 공개 판례·헌재결정례 원문 기준`;
   list.innerHTML = shown.length
     ? shown.map(cardHTML).join('')
     : `<div class="empty"><b>해당하는 판례가 없습니다</b>검색어나 필터를 바꿔 보세요.</div>`;
@@ -299,7 +321,7 @@ function proTeaserState() {
   return { enabled: false, sub: false, active: false, expired: false, locked: false, used: 0, limit: 2, remaining: 2 };
 }
 function totalCountTxt() {
-  return (S.total || 0) ? S.total.toLocaleString('ko-KR') + '건' : '50,283건';
+  return (S.total || 0) ? S.total.toLocaleString('ko-KR') + '건' : '전체';
 }
 function openPro(reason) {
   if (window.SEMOPRO && SEMOPRO.openPlans) SEMOPRO.openPlans({ reason: reason || 'info' });
@@ -484,11 +506,23 @@ function hlMark(text, spans) {
 }
 
 function rawHTML(d) {
-  const sp = hlSpans(d);
   const part = (label, text, spans) => {
     if (!text) return '';
     return `<div class="rsec"><b class="rl">【${label}】</b><p class="rp">${hlMark(text, spans)}</p></div>`;
   };
+  if (d.cc) {
+    /* 헌법재판소 결정례 — 판시사항 · 결정요지 · 주문 · 이유(원문) */
+    const hold = String(d.holding || '');
+    const reason = String(d.reason || '');
+    const spH = hold ? hlPick(hold, 2, 12, hold.length > 400 ? 0.3 : 0) : [];
+    const spI = d.issues ? hlPick(String(d.issues), 1, 12) : [];
+    const spR = reason ? hlPick(reason, hold ? 1 : 2, 12, reason.length > 400 ? 0.3 : 0) : [];
+    return part('판시사항', d.issues || '', spI) +
+      part('결정요지', hold, spH) +
+      part('주문', d.order || '', []) +
+      part('이유', reason, spR);
+  }
+  const sp = hlSpans(d);
   return part('판결요지', d.holding || '', sp.holding) +
     part('판시사항', d.issues || '', sp.issues) +
     part('주문', d.order || '', []);
@@ -512,11 +546,12 @@ async function openModal(id) {
   const st = proTeaserState();
   const quotaChip = (!locked && gate.reason === 'teaser' && st.enabled)
     ? `<span class="quota-chip">🎁 무료 열람 ${st.used}/${st.limit}건 사용 · 오늘 ${st.remaining}건 남음</span>` : '';
+  const rawHead = it.cc ? '📄 실제 결정문 원문' : '📄 실제 판결요지';
   const detailHTML = locked
     ? lockCardHTML(gate.reason, { id: 'teaserLock' })
     : `<div class="blk"><h3>⚖️ 핵심 쟁점</h3><p class="kp" id="kpBox">불러오는 중…</p></div>
 
-      <div class="blk"><h3>📄 실제 판결요지 <em>국가법령정보센터 원문</em></h3>
+      <div class="blk"><h3>${rawHead} <em>국가법령정보센터 원문</em></h3>
         <p class="rawhint">✍️ <b>금색 굵은 글씨</b>가 이 사건의 핵심 판단 부분입니다</p>
         <div class="raw" id="rawBox">불러오는 중…</div>
       </div>
@@ -529,7 +564,7 @@ async function openModal(id) {
     <button class="x" data-close>✕</button>
     <div class="pad">
       <div class="mhead">
-        <div class="rowtop"><span class="cat">${esc(it.catnm)}</span>${badge(it)}</div>
+        <div class="rowtop"><span class="cat">${esc(it.catnm)}</span>${it.cc ? '<span class="cc-tag">헌재 결정</span>' : ''}${badge(it)}</div>
         <h2>${esc(it.name)}</h2>
         <p class="meta"><b>${esc(it.court)}</b> ${fmtDate(it.date)} ${esc(it.kind)} · ${esc(it.case_no)}</p>
         ${quotaChip}
@@ -539,11 +574,11 @@ async function openModal(id) {
         <img src="${sceneOf(it)}" alt="판례 상황 만화">
         <div class="bub a" id="bubA"></div>
         <div class="bub b" id="bubB"></div>
-        <div class="badge-comic">🎨 만화로 보는 판례</div>
+        <div class="badge-comic">🎨 만화로 보는 ${it.cc ? '결정례' : '판례'}</div>
       </div>
 
       <div class="bigv">
-        <div><div class="k">법원의 결론</div><div class="v">${esc(it.verdict)}</div></div>
+        <div><div class="k">${it.cc ? '헌법재판소의 결정' : '법원의 결론'}</div><div class="v">${esc(it.verdict)}</div></div>
         <div class="o" id="orderBox">${esc(it.snip)}</div>
       </div>
 
@@ -554,9 +589,9 @@ async function openModal(id) {
       ${detailHTML}
 
       <div class="srcbox" data-case-no="${esc(it.case_no)}">
-        <div class="srcl"><span aria-hidden="true">🏛️</span><b>출처</b> 법제처 국가법령정보센터(law.go.kr) 공개 판례</div>
+        <div class="srcl"><span aria-hidden="true">🏛️</span><b>출처</b> 법제처 국가법령정보센터(law.go.kr) ${it.cc ? '헌법재판소 결정례' : '대법원·각급 법원 공개 판례 · 헌법재판소 결정례'}</div>
         <p class="srcp">사건번호 <b>${esc(it.case_no)}</b> 기준 원문 확인 가능</p>
-        <a class="btn ghost" href="${esc(it.src)}" target="_blank" rel="noopener">🔗 국가법령정보센터에서 원문 보기</a>
+        <a class="btn ghost" href="${esc(it.src)}" target="_blank" rel="noopener">🔗 국가법령정보센터에서 ${it.cc ? '결정례' : '판례'} 원문 보기</a>
       </div>
 
       <p class="note">요약·해설은 참고용입니다. 개별 사안의 최종 판단은 변호사 상담을 권합니다.</p>
@@ -1025,6 +1060,11 @@ function bind() {
   $('#vChips').addEventListener('click', e => {
     const b = e.target.closest('[data-vg]'); if (!b) return;
     S.vg = b.dataset.vg; S.page = 1; renderChips(); renderFeed();
+  });
+  const sch = $('#sChips');
+  if (sch) sch.addEventListener('click', e => {
+    const b = e.target.closest('[data-src]'); if (!b) return;
+    S.src = b.dataset.src; S.page = 1; renderChips(); renderFeed();
   });
   const si = $('#q');
   si.addEventListener('input', () => {
