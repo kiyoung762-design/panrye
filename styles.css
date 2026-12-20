@@ -133,6 +133,7 @@ img{display:block;max-width:100%}
 .kca-tag{font-size:10.5px;font-weight:800;border-radius:6px;padding:2px 6px;color:#ffe2a6;background:rgba(246,189,74,.14);border:1px solid rgba(246,189,74,.45);letter-spacing:-.01em}
 .fss-tag{font-size:10.5px;font-weight:800;border-radius:6px;padding:2px 6px;color:#b7f0d8;background:rgba(52,211,153,.14);border:1px solid rgba(52,211,153,.45);letter-spacing:-.01em}
 .adm-tag{font-size:10.5px;font-weight:800;border-radius:6px;padding:2px 6px;color:#d6c8ff;background:rgba(139,120,255,.16);border:1px solid rgba(165,145,255,.46);letter-spacing:-.01em}
+.expc-tag{font-size:10.5px;font-weight:800;border-radius:6px;padding:2px 6px;color:#ffc2dc;background:rgba(236,72,153,.15);border:1px solid rgba(244,114,182,.46);letter-spacing:-.01em}
 .inst-tag{font-size:10.5px;font-weight:800;border-radius:6px;padding:2px 6px;letter-spacing:-.01em}
 .inst-tag.i1{color:#8ee6cf;background:rgba(48,200,160,.13);border:1px solid rgba(90,215,180,.42)}
 .inst-tag.i2{color:#d8b8ff;background:rgba(160,120,255,.15);border:1px solid rgba(180,150,255,.45)}

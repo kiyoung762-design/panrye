@@ -30,11 +30,11 @@ const VGROUPS = [
   ['기각', '기각'], ['파기', '파기·환송'], ['각하', '각하']
 ];
 const VCLS = { 유죄: 'b-you', 무죄: 'b-mu', 인용: 'b-in', 기각: 'b-gi', 파기: 'b-pa', 각하: 'b-gak', 기타: 'b-etc' };
-const SRCGROUPS = [['all', '출처 전체'], ['court', '법원 판례'], ['cc', '헌재 결정례'], ['kca', '소비자분쟁조정'], ['fss', '금융분쟁조정'], ['adm', '행정심판']];
+const SRCGROUPS = [['all', '출처 전체'], ['court', '법원 판례'], ['cc', '헌재 결정례'], ['kca', '소비자분쟁조정'], ['fss', '금융분쟁조정'], ['adm', '행정심판'], ['expc', '법령해석례']];
 const IGROUPS = [['all', '심급 전체'], ['1', '1심'], ['2', '2심'], ['3', '3심']];
 /* 심급 — 법원명으로 판단 (대법원=3심, 고등법원·특허법원=2심, 그 밖 법원=1심) */
 function instOf(it) {
-  if (!it || it.cc || it.kca || it.fss || it.adm) return '';
+  if (!it || it.cc || it.kca || it.fss || it.adm || it.expc) return '';
   const c = String(it.court || '');
   if (c === '대법원') return '3';
   if (/고법|고등법원|특허법원/.test(c)) return '2';
@@ -70,17 +70,20 @@ function admGroup(v) {
   if (/인용|취소|감경|변경|무효/.test(t)) return '인용';
   return '기타';
 }
-/* 출처·심급 배지 — 헌재 결정 / 분쟁조정 / 행정심판 / 1심·2심 */
+/* 법제처 법령해석례(회답) → 색 그룹 */
+function expcGroup(v) { return '기타'; }
+/* 출처·심급 배지 — 헌재 결정 / 분쟁조정 / 행정심판 / 법령해석례 / 1심·2심 */
 function srcTags(it) {
   const ins = instOf(it);
   const itag = (ins === '1' || ins === '2') ? `<span class="inst-tag i${ins}">${ins}심</span>` : '';
   return (it.cc ? '<span class="cc-tag">헌재 결정</span>' : '') +
     (it.kca ? '<span class="kca-tag">분쟁조정</span>' : '') +
     (it.fss ? '<span class="fss-tag">금감원 조정</span>' : '') +
-    (it.adm ? '<span class="adm-tag">행정심판</span>' : '') + itag;
+    (it.adm ? '<span class="adm-tag">행정심판</span>' : '') +
+    (it.expc ? '<span class="expc-tag">법령해석례</span>' : '') + itag;
 }
 
-const DATA_VER = '20261220-adm1';
+const DATA_VER = '20261221-expc1';
 const CATNM = {};
 CATS.forEach(([k, n]) => { CATNM[k] = n; });
 /* 판결 이름 → 색 그룹 (도구 build.py 의 VGROUP 과 같다) */
@@ -144,7 +147,7 @@ const EV_TOPIC = [
 ];
 
 const S = { all: [], view: 'feed', cat: 'all', vg: 'all', src: 'all', inst: 'all', q: '', page: 1, per: 24,
-            featured: [], kinds: {}, total: 0, ccCount: 0, kcaCount: 0, modalId: null };
+            featured: [], kinds: {}, total: 0, ccCount: 0, kcaCount: 0, expcCount: 0, modalId: null };
 const $ = (s, r) => (r || document).querySelector(s);
 const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -174,30 +177,35 @@ function rowToItem(row, d) {
   const kca = String(id).indexOf('kca') === 0;
   const fss = String(id).indexOf('fss') === 0;
   const adm = String(id).indexOf('adm') === 0;
+  const expc = String(id).indexOf('expc') === 0;
   const detcSeq = cc ? String(id).replace(/^d/, '') : '';
   const kcaSeq = kca ? String(id).slice(3) : '';
   const admSeq = adm ? String(id).slice(3) : '';
+  const expcSeq = expc ? String(id).slice(4) : '';
   return {
     id: id,
     cat: row[1],
     catnm: CATNM[row[1]] || '기타',
     name: row[2],
-    court: d.court[row[3]] || (adm ? '국민권익위원회' : (fss ? '금융분쟁조정위원회' : (kca ? '소비자분쟁조정위원회' : (cc ? '헌법재판소' : '법원')))),
+    court: d.court[row[3]] || (expc ? '법제처' : (adm ? '국민권익위원회' : (fss ? '금융분쟁조정위원회' : (kca ? '소비자분쟁조정위원회' : (cc ? '헌법재판소' : '법원'))))),
     date: row[4],
     case_no: row[5],
     verdict: verdict,
-    vgroup: adm ? admGroup(verdict) : (fss ? fssGroup(verdict) : (kca ? kcaGroup(verdict) : (cc ? ccGroup(verdict) : (VGROUP_OF[verdict] || '기타')))),
+    vgroup: expc ? expcGroup(verdict) : (adm ? admGroup(verdict) : (fss ? fssGroup(verdict) : (kca ? kcaGroup(verdict) : (cc ? ccGroup(verdict) : (VGROUP_OF[verdict] || '기타'))))),
     form_q: d.form[row[7]] || '고소장',
     snip: row[8] || '',
     /* 검색 꼬리표는 번호로만 저장돼 있다 → 여기서 낱말로 편다 */
     kw: String(row[9] || '').split(' ').filter(Boolean).map(i => TAGDICT[+i] || '').join(' '),
-    kind: (d.kinds && d.kinds[id]) || (cc ? '결정' : (kca ? '조정결정' : (fss ? '조정결정' : (adm ? '행정심판' : '판결')))),
+    kind: (d.kinds && d.kinds[id]) || (cc ? '결정' : (kca ? '조정결정' : (fss ? '조정결정' : (adm ? '행정심판' : (expc ? '법령해석례' : '판결'))))),
     cc: cc,
     kca: kca,
     fss: fss,
     adm: adm,
-    source: adm ? '국민권익위원회 중앙행정심판위원회' : (fss ? '금융감독원 금융분쟁조정위원회' : (kca ? '한국소비자원 소비자분쟁조정위원회' : (cc ? '헌법재판소' : '법원'))),
-    src: adm
+    expc: expc,
+    source: expc ? '법제처 법령해석례' : (adm ? '국민권익위원회 중앙행정심판위원회' : (fss ? '금융감독원 금융분쟁조정위원회' : (kca ? '한국소비자원 소비자분쟁조정위원회' : (cc ? '헌법재판소' : '법원')))),
+    src: expc
+      ? 'https://www.law.go.kr/LSW/expcInfoP.do?expcSeq=' + expcSeq
+      : (adm
       ? 'https://www.law.go.kr/LSW/deccInfoP.do?deccSeq=' + admSeq
       : (fss
         ? ((d.fss_src && d.fss_src[id]) || 'https://www.fss.or.kr/fss/bbs/B0000390/list.do?menuNo=201192')
@@ -205,7 +213,7 @@ function rowToItem(row, d) {
           ? 'https://www.kca.go.kr/odr/cm/cm/boardsDtl.do?seq=' + kcaSeq + '&brdId=00000007'
           : (cc
             ? 'https://www.law.go.kr/LSW/detcInfoP.do?detcSeq=' + detcSeq
-            : 'https://www.law.go.kr/LSW/precInfoP.do?precSeq=' + id + '&viewCls=precInfoP')))
+            : 'https://www.law.go.kr/LSW/precInfoP.do?precSeq=' + id + '&viewCls=precInfoP'))))
   };
 }
 
@@ -221,6 +229,7 @@ async function load() {
   S.kcaCount = d.kca_total || S.all.filter(x => x.kca).length;
   S.fssCount = d.fss_total || S.all.filter(x => x.fss).length;
   S.admCount = d.adm_total || S.all.filter(x => x.adm).length;
+  S.expcCount = d.expc_total || S.all.filter(x => x.expc).length;
   window.SEMOTOTAL = S.total;
   try { window.dispatchEvent(new CustomEvent('semototal', { detail: S.total })); } catch (e) {}
   S.featured = pickFeatured(d.feat || []);
@@ -261,7 +270,7 @@ async function renderMeta() {
   await ensureSit();
   const el = $('#sitMeta');
   const n = SIT.types.length, m = SIT.mods.length, c = n * m;
-  if (el) el.textContent = `실제 판례·헌재결정·분쟁조정 ${S.all.length.toLocaleString()}건에서 근거를 찾아 · 내 상황에 딱 맞는 변론을 정리합니다`;
+  if (el) el.textContent = `실제 판례·헌재결정·분쟁조정·행정심판·법령해석례 ${S.all.length.toLocaleString()}건에서 근거를 찾아 · 내 상황에 딱 맞는 변론을 정리합니다`;
 }
 
 function pickFeatured(order) {
@@ -307,14 +316,14 @@ function matchQ(it, q) {
   const ctFull = ct.replace(/지법/g, '지방법원').replace(/고법/g, '고등법원').replace(/행법/g, '행정법원');
   const ins = instOf(it);
   const insKw = ins === '1' ? ' 1심 제1심 지방법원' : (ins === '2' ? ' 2심 제2심 고등법원 항소심' : (ins === '3' ? ' 3심 제3심 대법원 상고심' : ''));
-  const hay = (it.name + ' ' + it.case_no + ' ' + it.snip + ' ' + it.kw + ' ' + it.catnm + ' ' + it.court + ' ' + ctFull + insKw + (it.cc ? ' 헌재 헌법재판소 헌재결정 헌법재판소 결정례' : '') + (it.kca ? ' 소비자분쟁조정 소비자원 한국소비자원 분쟁조정 결정사례 조정결정' : '') + (it.fss ? ' 금융감독원 금융분쟁조정 금융분쟁 조정결정 결정례 분쟁조정사례 금감원' : '') + (it.adm ? ' 행정심판 행정심판재결례 재결례 중앙행정심판위원회 국민권익위원회 재결' : '')).toLowerCase();
+  const hay = (it.name + ' ' + it.case_no + ' ' + it.snip + ' ' + it.kw + ' ' + it.catnm + ' ' + it.court + ' ' + ctFull + insKw + (it.cc ? ' 헌재 헌법재판소 헌재결정 헌법재판소 결정례' : '') + (it.kca ? ' 소비자분쟁조정 소비자원 한국소비자원 분쟁조정 결정사례 조정결정' : '') + (it.fss ? ' 금융감독원 금융분쟁조정 금융분쟁 조정결정 결정례 분쟁조정사례 금감원' : '') + (it.adm ? ' 행정심판 행정심판재결례 재결례 중앙행정심판위원회 국민권익위원회 재결' : '') + (it.expc ? ' 법령해석례 법제처 해석례 법령해석 유권해석' : '')).toLowerCase();
   return tk.every(t => hitToken(hay, t));
 }
 function filtered() {
   return S.all.filter(it =>
     (S.cat === 'all' || it.cat === S.cat) &&
     (S.vg === 'all' || it.vgroup === S.vg) &&
-    (S.src === 'all' || (S.src === 'cc' ? !!it.cc : (S.src === 'kca' ? !!it.kca : (S.src === 'fss' ? !!it.fss : (S.src === 'adm' ? !!it.adm : (!it.cc && !it.kca && !it.fss && !it.adm)))))) &&
+    (S.src === 'all' || (S.src === 'expc' ? !!it.expc : (S.src === 'cc' ? !!it.cc : (S.src === 'kca' ? !!it.kca : (S.src === 'fss' ? !!it.fss : (S.src === 'adm' ? !!it.adm : (!it.cc && !it.kca && !it.fss && !it.adm && !it.expc))))))) &&
     (S.inst === 'all' || instOf(it) === S.inst) &&
     matchQ(it, S.q));
 }
@@ -355,7 +364,7 @@ function renderFeed() {
   const items = filtered();
   const list = $('#list');
   const shown = items.slice(0, S.page * S.per);
-  $('#count').innerHTML = `<b>${items.length.toLocaleString()}</b> 건 · 국가법령정보센터(law.go.kr) 공개 판례(1·2·3심)·헌재결정례·행정심판재결례 · 한국소비자원·금융감독원 분쟁조정 결정례 원문 기준`;
+  $('#count').innerHTML = `<b>${items.length.toLocaleString()}</b> 건 · 국가법령정보센터(law.go.kr) 공개 판례(1·2·3심)·헌재결정례·행정심판재결례·법령해석례 · 한국소비자원·금융감독원 분쟁조정 결정례 원문 기준`;
   list.innerHTML = shown.length
     ? shown.map(cardHTML).join('')
     : `<div class="empty"><b>해당하는 판례가 없습니다</b>검색어나 필터를 바꿔 보세요.</div>`;
@@ -588,6 +597,23 @@ function rawHTML(d) {
     if (!text) return '';
     return `<div class="rsec"><b class="rl">【${label}】</b><p class="rp">${hlMark(text, spans)}</p></div>`;
   };
+  if (d.expc) {
+    /* 법제처 법령해석례 — 질의요지·회답·이유(원문) */
+    const see = (label, text, spans) => {
+      if (!text) return '';
+      return `<div class="rsec"><b class="rl">【${label}】</b><p class="rp">${hlMark(text, spans)}</p></div>`;
+    };
+    const qq = String(d.question || '');
+    const aa = String(d.answer || '');
+    const rsn = String(d.reason || '');
+    const spQ = qq ? hlPick(qq, 2, 12, qq.length > 500 ? 0.3 : 0) : [];
+    const spA = aa ? hlPick(aa, 1, 12, 0) : [];
+    const spR = rsn ? hlPick(rsn, 2, 12, rsn.length > 500 ? 0.3 : 0) : [];
+    return (qq ? see('질의요지', qq, spQ) : '') +
+      see('회답', aa, spA) +
+      see('이유', rsn, spR) +
+      (d.ref_prec ? see('참조판례', d.ref_prec, []) : '');
+  }
   if (d.adm) {
     /* 국민권익위원회 중앙행정심판위원회 — 행정심판재결례: 주문·청구취지·이유 */
     const see = (label, text, spans) => {
@@ -679,12 +705,12 @@ async function openModal(id) {
   const st = proTeaserState();
   const quotaChip = (!locked && gate.reason === 'teaser' && st.enabled)
     ? `<span class="quota-chip">🎁 무료 열람 ${st.used}/${st.limit}건 사용 · 오늘 ${st.remaining}건 남음</span>` : '';
-  const rawHead = it.adm ? '📄 실제 행정심판 재결례 원문' : (it.fss ? (it.kind === '분쟁조정사례' ? '📄 실제 분쟁조정사례 원문' : '📄 실제 조정결정 원문') : (it.kca ? '📄 실제 조정결정 원문' : (it.cc ? '📄 실제 결정문 원문' : (instOf(it) && it.court !== '대법원' ? '📄 실제 판결문 원문' : '📄 실제 판결요지'))));
+  const rawHead = it.expc ? '📄 실제 법령해석례 원문' : (it.adm ? '📄 실제 행정심판 재결례 원문' : (it.fss ? (it.kind === '분쟁조정사례' ? '📄 실제 분쟁조정사례 원문' : '📄 실제 조정결정 원문') : (it.kca ? '📄 실제 조정결정 원문' : (it.cc ? '📄 실제 결정문 원문' : (instOf(it) && it.court !== '대법원' ? '📄 실제 판결문 원문' : '📄 실제 판결요지')))));
   const detailHTML = locked
     ? lockCardHTML(gate.reason, { id: 'teaserLock' })
     : `<div class="blk"><h3>⚖️ 핵심 쟁점</h3><p class="kp" id="kpBox">불러오는 중…</p></div>
 
-      <div class="blk"><h3>${rawHead} <em>${it.fss ? '금융감독원 원문' : (it.kca ? '한국소비자원 원문' : '국가법령정보센터 원문')}</em></h3>
+      <div class="blk"><h3>${rawHead} <em>${it.fss ? '금융감독원 원문' : (it.kca ? '한국소비자원 원문' : (it.expc ? '법제처 국가법령정보센터 원문' : '국가법령정보센터 원문'))}</em></h3>
         <p class="rawhint">✍️ <b>금색 굵은 글씨</b>가 이 사건의 핵심 판단 부분입니다</p>
         <div class="raw" id="rawBox">불러오는 중…</div>
       </div>
@@ -707,11 +733,11 @@ async function openModal(id) {
         <img src="${sceneOf(it)}" alt="판례 상황 만화">
         <div class="bub a" id="bubA"></div>
         <div class="bub b" id="bubB"></div>
-        <div class="badge-comic">🎨 만화로 보는 ${it.adm ? '행정심판 재결례' : (it.fss ? (it.kind === '분쟁조정사례' ? '분쟁조정사례' : '조정결정') : (it.kca ? '결정사례' : (it.cc ? '결정례' : '판례')))}</div>
+        <div class="badge-comic">🎨 만화로 보는 ${it.expc ? '법령해석례' : (it.adm ? '행정심판 재결례' : (it.fss ? (it.kind === '분쟁조정사례' ? '분쟁조정사례' : '조정결정') : (it.kca ? '결정사례' : (it.cc ? '결정례' : '판례'))))}</div>
       </div>
 
       <div class="bigv">
-        <div><div class="k">${it.adm ? '중앙행정심판위원회의 재결' : (it.fss ? '금융분쟁조정위원회의 결정' : (it.kca ? '소비자분쟁조정위원회의 결정' : (it.cc ? '헌법재판소의 결정' : '법원의 결론')))}</div><div class="v">${esc(it.verdict)}</div></div>
+        <div><div class="k">${it.expc ? '법제처의 회답' : (it.adm ? '중앙행정심판위원회의 재결' : (it.fss ? '금융분쟁조정위원회의 결정' : (it.kca ? '소비자분쟁조정위원회의 결정' : (it.cc ? '헌법재판소의 결정' : '법원의 결론'))))}</div><div class="v">${esc(it.verdict)}</div></div>
         <div class="o" id="orderBox">${esc(it.snip)}</div>
       </div>
 
@@ -722,9 +748,9 @@ async function openModal(id) {
       ${detailHTML}
 
       <div class="srcbox" data-case-no="${esc(it.case_no)}">
-        <div class="srcl"><span aria-hidden="true">🏛️</span><b>출처</b> ${it.adm ? '법제처 국가법령정보센터(law.go.kr) 국민권익위원회 중앙행정심판위원회 행정심판재결례' : (it.fss ? '금융감독원 금융분쟁조정위원회 결정례·분쟁조정사례 (fss.or.kr)' : (it.kca ? '한국소비자원 소비자분쟁조정위원회 결정사례 (kca.go.kr · 품목별 분쟁조정결정사례)' : (it.cc ? '법제처 국가법령정보센터(law.go.kr) 헌법재판소 결정례' : '법제처 국가법령정보센터(law.go.kr) 대법원·고등법원·지방법원 등 1·2·3심 공개 판례 · 헌법재판소 결정례')))}</div>
-        <p class="srcp">${it.adm ? `재결례 <b>${esc(it.case_no)}</b> · 국민권익위원회 중앙행정심판위원회 공개 재결례` : (it.fss ? (it.kind === '분쟁조정사례' ? `분쟁조정사례 <b>${esc(it.case_no)}</b> · 금융감독원 공개 사례` : `결정번호 <b>${esc(it.case_no)}</b> · 금융감독원 금융분쟁조정위원회 공개 결정문`) : (it.kca ? `결정사례 <b>${esc(it.case_no)}</b> · 한국소비자원 소비자분쟁조정위원회 공개 결정문` : `사건번호 <b>${esc(it.case_no)}</b> 기준 원문 확인 가능`))}${it.kca ? ' · 한국소비자원 누리집 저작권정책에 따라 출처를 표시합니다' : ''}</p>
-        <a class="btn ghost" href="${esc(it.src)}" target="_blank" rel="noopener">🔗 ${it.adm ? '국가법령정보센터에서 재결례 원문 보기' : (it.fss ? '금융감독원에서 원문 보기' : (it.kca ? '한국소비자원에서 결정사례 원문 보기' : `국가법령정보센터에서 ${it.cc ? '결정례' : '판례'} 원문 보기`))}</a>
+        <div class="srcl"><span aria-hidden="true">🏛️</span><b>출처</b> ${it.expc ? '법제처 국가법령정보센터(law.go.kr) 법제처 법령해석례' : (it.adm ? '법제처 국가법령정보센터(law.go.kr) 국민권익위원회 중앙행정심판위원회 행정심판재결례' : (it.fss ? '금융감독원 금융분쟁조정위원회 결정례·분쟁조정사례 (fss.or.kr)' : (it.kca ? '한국소비자원 소비자분쟁조정위원회 결정사례 (kca.go.kr · 품목별 분쟁조정결정사례)' : (it.cc ? '법제처 국가법령정보센터(law.go.kr) 헌법재판소 결정례' : '법제처 국가법령정보센터(law.go.kr) 대법원·고등법원·지방법원 등 1·2·3심 공개 판례 · 헌법재판소 결정례'))))}</div>
+        <p class="srcp">${it.expc ? `법령해석례 <b>${esc(it.case_no)}</b> · 법제처 공개 법령해석례` : (it.adm ? `재결례 <b>${esc(it.case_no)}</b> · 국민권익위원회 중앙행정심판위원회 공개 재결례` : (it.fss ? (it.kind === '분쟁조정사례' ? `분쟁조정사례 <b>${esc(it.case_no)}</b> · 금융감독원 공개 사례` : `결정번호 <b>${esc(it.case_no)}</b> · 금융감독원 금융분쟁조정위원회 공개 결정문`) : (it.kca ? `결정사례 <b>${esc(it.case_no)}</b> · 한국소비자원 소비자분쟁조정위원회 공개 결정문` : `사건번호 <b>${esc(it.case_no)}</b> 기준 원문 확인 가능`)))}${it.kca ? ' · 한국소비자원 누리집 저작권정책에 따라 출처를 표시합니다' : ''}</p>
+        <a class="btn ghost" href="${esc(it.src)}" target="_blank" rel="noopener">🔗 ${it.expc ? '국가법령정보센터에서 해석례 원문 보기' : (it.adm ? '국가법령정보센터에서 재결례 원문 보기' : (it.fss ? '금융감독원에서 원문 보기' : (it.kca ? '한국소비자원에서 결정사례 원문 보기' : `국가법령정보센터에서 ${it.cc ? '결정례' : '판례'} 원문 보기`)))}</a>
       </div>
 
       <p class="note">요약·해설은 참고용입니다. 개별 사안의 최종 판단은 변호사 상담을 권합니다.</p>
@@ -1128,8 +1154,8 @@ async function ask(text) {
       full = await getChunk(top.id);
     } catch (e) { /* 오프라인이면 요약본으로 */ }
   }
-  const holdTxt = (full && full.holding) || (top ? top.kw : '');
-  const issTxt = (full && full.issues) || (top ? top.snip : '');
+  const holdTxt = (full && (full.holding || full.answer || full.order)) || (top ? top.kw : '');
+  const issTxt = (full && (full.issues || full.question)) || (top ? top.snip : '');
 
   // ── ② 변론 포인트
   t = pushTyping(); await sleep(520); t.remove();
@@ -1143,7 +1169,7 @@ async function ask(text) {
     const tkp = (full && full.key_point) || (top && top.snip) || '';
     if (tkp) points.push(`이 사건의 핵심 쟁점 — ${tkp}`);
   }
-  if (top) points.push(`${top.adm ? '중앙행정심판위원회 재결' : (top.fss ? '금융분쟁조정위원회 결정' : (top.kca ? '소비자분쟁조정위원회 결정' : (top.cc ? '헌법재판소 결정' : '법원이 내린 결론')))} — ${top.verdict}${(full && full.key_point) ? ` (쟁점: ${full.key_point})` : ''}`);
+  if (top) points.push(`${top.expc ? '법제처 법령해석' : (top.adm ? '중앙행정심판위원회 재결' : (top.fss ? '금융분쟁조정위원회 결정' : (top.kca ? '소비자분쟁조정위원회 결정' : (top.cc ? '헌법재판소 결정' : '법원이 내린 결론'))))} — ${top.verdict}${(full && full.key_point) ? ` (쟁점: ${full.key_point})` : ''}`);
   pushMsg(`<h4>① 법정 변론 포인트</h4>
     ${mods.length ? `<p class="modline">🔎 함께 살핀 쟁점: ${mods.map(m => `<b>${esc(m.t)}</b>`).join(' · ')}</p>` : ''}
     <ul>${uniqList(points, 6).map(x => `<li>${esc(x)}</li>`).join('')}</ul>`);
@@ -1179,7 +1205,7 @@ async function ask(text) {
     ${missLine}
     <p style="margin-top:8px">증거는 <b>시간순</b>으로 정리하고, 원본은 보관하면서 사본을 제출하세요.</p>
     <a class="btn gold" style="margin-top:10px" href="${DOCUHUB + encodeURIComponent(formQ)}" target="_blank" rel="noopener">📝 서식왕에서 「${esc(formQ)}」 찾기</a>
-    ${top ? `<button class="btn ghost" style="margin-top:8px" data-id="${top.id}">📄 「${esc(top.case_no)}」 ${top.adm ? '행정심판 재결례' : (top.fss ? (top.kind === '분쟁조정사례' ? '분쟁조정사례' : '조정결정') : (top.kca ? '결정사례' : (top.cc ? '헌재 결정' : '판례')))} 원문·만화로 보기</button>` : ''}
+    ${top ? `<button class="btn ghost" style="margin-top:8px" data-id="${top.id}">📄 「${esc(top.case_no)}」 ${top.expc ? '법령해석례' : (top.adm ? '행정심판 재결례' : (top.fss ? (top.kind === '분쟁조정사례' ? '분쟁조정사례' : '조정결정') : (top.kca ? '결정사례' : (top.cc ? '헌재 결정' : '판례'))))} 원문·만화로 보기</button>` : ''}
     <p class="note" style="margin-top:10px">참고용 정리입니다. 구체적 소송은 변호사 상담이 필요합니다.</p>`);
   scrollChat();
 }

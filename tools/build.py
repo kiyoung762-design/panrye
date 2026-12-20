@@ -1527,6 +1527,181 @@ def summary_adm(cat, name, kp, verdict, order_short, claim, reason, raw_reason=N
     return [s1, line2, line3]
 
 
+# ── 법제처 법령해석례 (expc_*.json) ────────────────────────────────
+# 원천: law.go.kr 법제처해석례 — 질의요지·회답·이유 원문 그대로.
+# 분야: 안건명·질의요지 규칙에 걸리는 것만 기존 분야로, 나머지는 admin(행정·기타).
+EXPC_EVIDENCE = ["관련 법령·시행령·조례 사본", "질의 배경이 된 사실관계 자료(계약서·처분서·통지서 등)",
+                 "담당 부서 회신·질의 공문", "법제처 법령해석례 원문 출력본"]
+
+
+def classify_expc(name, question="", answer=""):
+    """법령해석례 분야 — 공식 안건명 기준(본문의 일반 법령 인용으로 쏠리지 않게)."""
+    t = name or ""
+    for cat, rx in ADM_RULES:
+        if rx.search(t):
+            return cat
+    return "admin"
+
+
+def expc_clean_notes(s):
+    """질의요지 속 '(각주: … )'를 중첩 괄호까지 통째로 뺀다."""
+    s = s or ""
+    out, i = [], 0
+    while True:
+        k = s.find("(각주:", i)
+        if k < 0:
+            out.append(s[i:])
+            break
+        out.append(s[i:k])
+        depth, j = 0, k
+        while j < len(s):
+            if s[j] == "(":
+                depth += 1
+            elif s[j] == ")":
+                depth -= 1
+                if depth == 0:
+                    j += 1
+                    break
+            j += 1
+        i = j
+    return "".join(out)
+
+
+EXPC_BAD = re.compile(r"^(?:제\s*\d+\s*조|이\s*법에서\s*사용하는\s*용어|＜|\[)")
+EXPC_LEAD = re.compile(r"^(?:그리고|먼저|또한|아울러|결국|우선|나아가)\s*,?\s*")
+EXPC_REQ = re.compile(r"^(?:민원인|[가-힣]+부|[가-힣]+청|[가-힣]+위원회|[가-힣]+시|[가-힣]+도|[가-힣]+구|\S+특별시|\S+광역시)\s*-\s*")
+
+
+def expc_strip_parens(s, maxlen=120):
+    """질의요지를 짧게 줄일 때 괄호 주석(…이하 …라 함, 각주, 관련 조문 등)을 덜어 낸다."""
+    s = s or ""
+    out, i = [], 0
+    while i < len(s):
+        if s[i] == "(":
+            depth, j = 0, i
+            while j < len(s):
+                if s[j] == "(":
+                    depth += 1
+                elif s[j] == ")":
+                    depth -= 1
+                    if depth == 0:
+                        break
+                j += 1
+            if j < len(s) and j - i - 1 <= maxlen:
+                i = j + 1
+                continue
+        out.append(s[i])
+        i += 1
+    return "".join(out)
+
+
+def expc_sents(text, cap=2400):
+    return [EXPC_LEAD.sub("", x).strip() for x in adm_sents(text, cap)]
+
+
+def expc_q_short(question, name=""):
+    """질의요지 — 마지막 문단(실제로 물은 '…인지?' 문장)을 고르고, 앞의 법조문 나열은 덜어 낸다."""
+    t = expc_clean_notes(question or "").strip()
+    if re.search(r"＜\s*질의\s*배경\s*＞|\[\s*질의\s*배경\s*\]|질의\s*배경", t):
+        t = re.split(r"＜\s*질의\s*배경\s*＞|\[\s*질의\s*배경\s*\]|질의\s*배경", t)[0].strip()
+    paras = [re.sub(r"\s+", " ", p).strip() for p in t.split("\n") if p.strip()]
+    last = paras[-1] if paras else t
+    if not last:
+        last = EXPC_REQ.sub("", name or "")
+    last = re.sub(r"\s+", " ", last).strip()
+    if len(last) > 120:
+        short = expc_strip_parens(last)
+        short = re.sub(r"\s+", " ", short).strip(" ,·")
+        if len(short) >= 30:
+            last = short
+    if len(last) > 130:
+        n = len(last)
+        win0 = max(0, n - 150)
+        search = last[win0:max(win0, n - 68)]
+        cuts = [m.end() for m in re.finditer(r"(?:,\s+|바\s+|고\s+|며\s+|한편\s*|그런데\s*|다만\s*|경우\s+)", search)]
+        if cuts:
+            cand = last[win0 + cuts[-1]:].strip()
+            if 40 <= len(cand) <= 132:
+                last = cand
+        if len(last) > 135:
+            last = last[-135:].strip()
+            sp = last.find(" ")
+            if 0 < sp < 30:
+                last = last[sp + 1:].strip()
+    return kca_tidy(last, 125)
+
+
+def expc_answer_short(answer):
+    sents = expc_sents(answer or "", 900)
+    if sents:
+        return kca_tidy(sents[0], 110)
+    return kca_tidy(answer or "", 110)
+
+
+def key_point_expc(reason, question, name, avoid=""):
+    import difflib
+    av = re.sub(r"[\s,.“”\"'()]", "", avoid or "")
+    sents = expc_sents(reason or "", 6000)
+    cands = []
+    for i, x in enumerate(sents):
+        if ADM_BAD.match(x) or EXPC_BAD.match(x):
+            continue
+        x2 = kca_tidy(x, 115)
+        if len(x2) < 24:
+            continue
+        nx = re.sub(r"[\s,.“”\"'()]", "", x2)
+        if av and (nx[:20] in av or av[:20] in nx or
+                   difflib.SequenceMatcher(None, nx, av).ratio() > 0.55):
+            continue
+        sc = 0.0
+        if re.match(r"^(?:따라서|그러므로|그렇다면|결국|이\s*사안|종합하면|위\s*규정|이러한)", x):
+            sc += 4
+        if re.search(r"타당|해석|적용|해당|위반|의무|권한|책임|가능|어렵|해야|할\s*수\s*(?:있|없)|아니", x2):
+            sc += 2
+        if re.search(r"규정하고\s*(?:있고|있으며|있는바)", x2):
+            sc -= 2
+        if x2.endswith("…"):
+            sc -= 1
+        if i == 0:
+            sc += 0.5
+        cands.append((sc, -i, x2))
+    if cands:
+        best = max(cands)
+        if best[0] >= 2:
+            return best[2]
+    x = kca_pick_reason(sents, avoid=avoid, min_len=22)
+    if x:
+        return x
+    return kca_tidy(EXPC_REQ.sub("", name or ""), 110)
+
+
+def expc_law_name(name, question=""):
+    m = re.search(r"「([^」]{2,45})」", (name or "") + " " + (question or "")[:300])
+    return m.group(1).strip() if m else ""
+
+
+def summary_expc(name, qshort, kp, ashort):
+    """법령해석례 3줄 요약 — ①무엇을 물었나 ②어느 법령의 적용 기준인가 ③회답"""
+    nm = EXPC_REQ.sub("", name or "")
+    line1 = qshort or kca_tidy(nm, 108) or "법령 해석을 물은 사안입니다."
+    if line1 and not line1.endswith(("?", ".", "…", "다", "요")):
+        line1 += "?"
+    law = expc_law_name(nm, kp or "")
+    if law:
+        line2 = f"법제처가 따진 것은 「{law}」의 적용 기준입니다."
+    elif nm:
+        line2 = f"법제처가 {kca_tidy(nm, 90)}의 쟁점을 법령에 비추어 따졌습니다."
+    else:
+        line2 = "법제처가 법령 적용의 쟁점을 따졌습니다."
+    if ashort:
+        line3 = f"회답은 {ashort}"
+        if not line3.endswith((".", "?", "요", "다", "…")):
+            line3 += "."
+    else:
+        line3 = "자세한 내용은 법제처 법령해석례 원문을 참고하세요."
+    return [line1, line2, line3]
+
+
 def load_curated():
     p = os.path.join(ROOT, "data", "curated.json")
     if os.path.exists(p):
@@ -2151,6 +2326,103 @@ def _src_adm():
     return items, rich
 
 
+def _src_expc():
+    items = []
+    rich = []
+    for path in sorted(glob.glob(os.path.join(RAW, "expc_*.json"))):
+        if os.path.basename(path) == "expc_list.json":
+            continue
+        r = json.load(open(path, encoding="utf-8"))
+        seq = str(r.get("seq") or "")
+        if not seq:
+            continue
+        cid = "expc" + seq
+        name = clean(re.sub(r"\s+", " ", r.get("name") or ""))
+        name = re.sub(r"\[[^\]]*\]$", "", name).strip()
+        if not name:
+            continue
+        case_no = clean(r.get("case_no") or "")
+        date = str(r.get("date") or "")
+        if re.match(r"^\d{8}$", date):
+            date = f"{date[:4]}-{date[4:6]}-{date[6:]}"
+        elif not re.match(r"^\d{4}-\d{2}-\d{2}$", date):
+            date = ""
+        question = clean(r.get("question") or "")
+        answer = clean(r.get("answer") or "")
+        reason = clean(r.get("reason") or "")
+        ref_prec = clean(r.get("ref_prec") or "")
+        if len(question) + len(answer) + len(reason) < 120:
+            continue        # 원문이 거의 빈 항목은 싣지 않는다
+        cat = classify_expc(name, question, answer)
+        qshort = expc_q_short(question, name)
+        ashort = expc_answer_short(answer)
+        kp = qshort or key_point_expc(reason, question, name, avoid=ashort)
+        verdict = "회답"
+        vg = "기타"
+        summary = summary_expc(name, qshort, kp, ashort)
+        a, b = comic_of(cat, kp, answer[:1800], verdict, answer[:1200], question[:1500], name,
+                        question[:800] + " " + reason[:800] + " " + answer[:400], cid)
+        snip = ashort or kp
+        if len(snip) > SNIP_MAX:
+            snip = snip[:SNIP_MAX].rstrip(" ,·") + "…"
+        body = name + " " + kp + " " + question[:1200] + " " + reason[:2500] + " " + answer
+        tags = tag_text(body, VOCAB, VOCAB_ALL)
+        src = clean(r.get("src") or f"https://www.law.go.kr/LSW/expcInfoP.do?expcSeq={seq}")
+        court = "법제처"
+        org = clean(r.get("org") or "법제처")
+        dept = clean(r.get("dept") or "")
+        fq = form_q(cat, name)
+        light = {
+            "id": cid,
+            "cat": cat,
+            "catnm": CAT_NAME[cat][0],
+            "name": name,
+            "court": court,
+            "date": date,
+            "kind": "법령해석례",
+            "case_no": case_no,
+            "verdict": verdict,
+            "vgroup": vg,
+            "key_point": kp,
+            "summary": summary,
+            "form_q": fq,
+            "evidence": EXPC_EVIDENCE,
+            "comic_a": a,
+            "comic_b": b,
+            "src": src,
+            "tags": tags,
+            "snip": snip,
+            "o": snip,
+            "feat": 0,
+            "expc": True,
+        }
+        fullchunk = {
+            "id": cid,
+            "expc": True,
+            "summary": summary,
+            "key_point": kp,
+            "form_q": fq,
+            "comic_a": a,
+            "comic_b": b,
+            "kind": "법령해석례",
+            "verdict": verdict,
+            "court": court,
+            "org": org,
+            "dept": dept,
+            "date": date,
+            "case_no": case_no,
+            "name": name,
+            "src": src,
+            "question": question[:3000],
+            "answer": answer[:1500],
+            "reason": reason[:9000],
+            "ref_prec": ref_prec[:2000],
+        }
+        rich.append(fullchunk)
+        items.append(light)
+    return items, rich
+
+
 
 def main():
     global VOCAB, VOCAB_ALL, G_CURATED, G_FEATURED
@@ -2169,7 +2441,7 @@ def main():
     rich = []
     FSS_SRC = {}
     _srcs = [("prec", _src_prec), ("low", _src_low), ("detc", _src_detc),
-             ("kca", _src_kca), ("fss", _src_fss), ("adm", _src_adm)]
+             ("kca", _src_kca), ("fss", _src_fss), ("adm", _src_adm), ("expc", _src_expc)]
     _jobs = int(os.environ.get("SEMOPAN_BUILD_JOBS", "4"))
     print(f"  [build] 원천 {len(_srcs)}개 · 병렬 {_jobs} (VOCAB {len(VOCAB)})", flush=True)
 
@@ -2267,6 +2539,7 @@ def main():
     kca_ids = [it["id"] for it in out if it.get("kca")]
     fss_ids = [it["id"] for it in out if it.get("fss")]
     adm_ids = [it["id"] for it in out if it.get("adm")]
+    expc_ids = [it["id"] for it in out if it.get("expc")]
     low_ids = [it["id"] for it in out if it.get("low")]
     meta = {
         "v": 2,
@@ -2279,11 +2552,13 @@ def main():
         "fss": fss_ids,
         "adm_total": len(adm_ids),
         "adm": adm_ids,
+        "expc_total": len(expc_ids),
+        "expc": expc_ids,
         "low_total": len(low_ids),
         "updated": max((it["date"] for it in out), default=""),
         "built": __import__("datetime").date.today().isoformat(),
         "cats": {c: sum(1 for it in out if it["cat"] == c) for c in ORDER},
-        "source": "국가법령정보센터(law.go.kr) 공개 판례(대법원·고등법원·지방법원·행정법원·가정법원·특허법원 등) · 헌법재판소 결정례 · 한국소비자원 소비자분쟁조정위원회 결정사례(kca.go.kr) · 금융감독원 금융분쟁조정위원회 결정례·분쟁조정사례(fss.or.kr) · 국민권익위원회 중앙행정심판위원회 행정심판재결례(law.go.kr)",
+        "source": "국가법령정보센터(law.go.kr) 공개 판례(대법원·고등법원·지방법원·행정법원·가정법원·특허법원 등) · 헌법재판소 결정례 · 한국소비자원 소비자분쟁조정위원회 결정사례(kca.go.kr) · 금융감독원 금융분쟁조정위원회 결정례·분쟁조정사례(fss.or.kr) · 국민권익위원회 중앙행정심판위원회 행정심판재결례(law.go.kr) · 법제처 법령해석례(law.go.kr)",
     }
     index = {
         "v": 2,
@@ -2294,6 +2569,7 @@ def main():
         "kca_total": len(kca_ids),
         "fss_total": len(fss_ids),
         "adm_total": len(adm_ids),
+        "expc_total": len(expc_ids),
         "low_total": len(low_ids),
         "cats": meta["cats"],
         "cols": COLS,
