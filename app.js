@@ -63,7 +63,7 @@ function srcTags(it) {
     (it.kca ? '<span class="kca-tag">분쟁조정</span>' : '') + itag;
 }
 
-const DATA_VER = '20261220-low1';
+const DATA_VER = '20261220-low2';
 const CATNM = {};
 CATS.forEach(([k, n]) => { CATNM[k] = n; });
 /* 판결 이름 → 색 그룹 (도구 build.py 의 VGROUP 과 같다) */

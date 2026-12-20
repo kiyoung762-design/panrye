@@ -1,15 +1,15 @@
-"""세모판 — 3단계: 전국 1·2심 판례 25,000건 통합 검수 (Playwright 390×844).
+"""세모판 — 4단계: 전국 1·2심 판례 30,198건(서울고법 잔여 5,198건 추가) 통합 검수 (Playwright 390×844).
 
 확인하는 것
-- 표지(오프닝) 숫자 80,025건 · 출처 문구, 390px 폭에서 금빛 배지 넘침 없음
-- 출처 필터 4개(법원 75,283 / 헌재 3,000 / 소비자분쟁조정 1,742), 심급 필터 4개(1심 14,713 / 2심 10,353 / 3심 50,217)
-- 1심·2심 카드 `1심`·`2심` 배지, 전국 법원 검색(광주지법·광주고법 등), 하급심 상세 `이유` 원문·원문 링크
-- 변론 도우미·PRO 모달의 총 건수(80,025)와 문구, 옛 숫자 없음
+- 표지(오프닝) 숫자 85,223건 · 출처 문구, 390px 폭에서 금빛 배지 넘침 없음
+- 출처 필터 4개(법원 80,481 / 헌재 3,000 / 소비자분쟁조정 1,742), 심급 필터 4개(1심 14,713 / 2심 15,551 / 3심 50,217)
+- 1심·2심 카드 `1심`·`2심` 배지, 전국 법원 검색(광주지법·광주고법·서울고법 등), 하급심 상세 `이유` 원문·원문 링크
+- 변론 도우미·PRO 모달의 총 건수(85,223)와 문구, 옛 숫자 없음
 - 콘솔 오류 0 · 실패 요청 0 · HTTP 4xx/5xx 0
 - 초기 로딩(index.json 크기·첫 카드까지 시간)
-- 캡처: /workspace/downloads/semopan-lower-{cover,home,gwangju,helper}.png
+- 캡처: /workspace/downloads/semopan-seoul-{cover,home,gwangju,search,helper}.png (PREFIX 인자)
 
-실행: python3 tools/test_low.py [BASE]   (기본: 로컬 서버 http://127.0.0.1:8768/)
+실행: python3 tools/test_low.py [BASE] [PREFIX]   (기본: 로컬 서버 http://127.0.0.1:8768/, PREFIX semopan-seoul)
 """
 import json
 import os
@@ -21,7 +21,7 @@ from playwright.sync_api import sync_playwright
 
 PORT = 8768
 SHOT = "/workspace/downloads"
-PREFIX = sys.argv[2] if len(sys.argv) > 2 else "semopan-lower"
+PREFIX = sys.argv[2] if len(sys.argv) > 2 else "semopan-seoul"
 
 
 def port_open(host="127.0.0.1", port=PORT):
@@ -51,11 +51,11 @@ LIVE = "127.0.0.1" not in BASE
 srv = None if LIVE else serve()
 
 meta = json.load(open("/workspace/panrye/data/meta.json", encoding="utf-8"))
-TOTAL = meta["total"]                    # 80,025
+TOTAL = meta["total"]                    # 85,223
 CC = meta["cc_total"]                    # 3,000
 KCA = meta["kca_total"]                  # 1,742
-LOW = meta["low_total"]                  # 25,000
-COURT = TOTAL - CC - KCA                 # 75,283
+LOW = meta["low_total"]                  # 30,198
+COURT = TOTAL - CC - KCA                 # 80,481
 
 # 심급별 기대 건수 — index.json 에서 실제 값 계산
 idx = json.load(open("/workspace/panrye/data/index.json", encoding="utf-8"))
@@ -229,6 +229,31 @@ try:
         pg.click("#qClear")
         pg.wait_for_timeout(250)
 
+        # ── 4b. 서울고등법원 검색 · 2심 필터 (서울고법 잔여 5,198건 추가 완주 확인) ──
+        pg.fill("#q", "서울고법")
+        pg.wait_for_timeout(500)
+        R["search_서울고법_count"] = pg.inner_text("#count b").strip()
+        R["search_서울고법_courts"] = pg.eval_on_selector_all("#list .card .meta", "els => els.slice(0,24).map(e => e.textContent.trim())")
+        R["search_서울고법_cards"] = pg.locator("#list .card").count()
+        R["search_서울고법_2심tags"] = pg.locator("#list .card .inst-tag.i2").count()
+        pg.click('#iChips .chip:has-text("2심")')
+        pg.wait_for_timeout(400)
+        R["search_서울고법_2심count"] = pg.inner_text("#count b").strip()
+        R["search_서울고법_2심cards"] = pg.locator("#list .card").count()
+        R["search_서울고법_2심tags2"] = pg.locator("#list .card .inst-tag.i2").count()
+        R["search_서울고법_2심courts"] = pg.eval_on_selector_all("#list .card .meta", "els => els.slice(0,8).map(e => e.textContent.trim())")
+        pg.evaluate("""() => { const c = document.querySelector('#count'), st = document.querySelector('.sticky');
+          const y = c.getBoundingClientRect().top + window.scrollY - st.getBoundingClientRect().height - 6;
+          window.scrollTo(0, Math.max(0, y)); }""")
+        pg.wait_for_timeout(600)
+        pg.screenshot(path=os.path.join(SHOT, PREFIX + "-search.png"))
+        pg.evaluate("window.scrollTo(0, 0)")
+        pg.wait_for_timeout(150)
+        pg.click('#iChips .chip:has-text("심급 전체")')
+        pg.wait_for_timeout(250)
+        pg.click("#qClear")
+        pg.wait_for_timeout(250)
+
         # 맛보기 하루 2건을 상세 모달 2개로 다 썼으므로 변론 도우미 검수 전에
         # 맛보기 상태를 지우고 새로고침해 새 맛보기(사용 0건)로 시작한다
         pg.evaluate("() => { try { localStorage.removeItem('semopan_teaser_v1'); localStorage.removeItem('semopan_teaser_day_v1'); } catch (e) {} }")
@@ -262,7 +287,7 @@ try:
         sheet = pg.inner_text(".spp-sheet")
         R["pro_has_total"] = f"{TOTAL:,}건" in sheet
         R["pro_has_wording"] = "1·2·3심" in sheet
-        R["pro_no_old"] = all(x not in sheet for x in ("7,800", "30,713", "40,744", "53,283", "55,025"))
+        R["pro_no_old"] = all(x not in sheet for x in ("7,800", "30,713", "40,744", "53,283", "55,025", "80,025"))
         pg.keyboard.press("Escape")
 
         R["console_errors"] = errs
@@ -311,6 +336,11 @@ ok = (
     and "광주지법" in res["detail1_meta"]
     and "실제 판결문 원문" in res["detail1_raw_head"]
     and res["detail1_raw_len"] > 120
+    and int(res["search_서울고법_count"].replace(",", "")) >= 16000
+    and any("서울고" in x for x in res["search_서울고법_courts"])
+    and res["search_서울고법_cards"] > 0 and res["search_서울고법_2심tags"] > 0
+    and int(res["search_서울고법_2심count"].replace(",", "")) >= 9701
+    and res["search_서울고법_2심cards"] > 0 and res["search_서울고법_2심tags2"] == res["search_서울고법_2심cards"]
 )
 ok = ok and (
     res["sit_meta"] == f"실제 판례·헌재결정·분쟁조정 {TOTAL:,}건에서 근거를 찾아 · 내 상황에 딱 맞는 변론을 정리합니다"
