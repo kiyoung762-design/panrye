@@ -279,9 +279,9 @@ def extract_order(full):
     return clean(m.group(1)) if m else ""
 
 
-def verdict_of(case_no, cat, order, holding):
+def verdict_of(case_no, cat, order, holding, crim_fn=None):
     o = order or ""
-    crim = pfx_crim(case_no)
+    crim = (crim_fn or pfx_crim)(case_no)
     head = re.split(r"\d+\.\s", o)[0] if o else ""
     # 일부 무죄(이유무죄)가 섞여 있어도 형이 선고되면 유죄가 결론
     if crim and re.search(r"(징역|금고|벌금|유죄|형을\s*선고|처한다)", o):
@@ -327,6 +327,86 @@ VGROUP = {
 def pfx_crim(case_no):
     p = prefix_of(case_no)
     return p in ("도", "고단", "고합", "노", "모", "초", "초기", "감고", "재고", "전도", "감노", "재노", "오")
+
+
+# ── 하급심(1·2심) 판례 분류 — 기존 규칙에 없는 사건번호 접두어를 보탠다 ──
+LOW_FAMILY_PFX = {"드단", "드합", "드", "므", "스", "으", "터", "브", "르", "즈", "즈기",
+                  "즈합", "즈단", "느", "느단", "느합", "재드단", "재르", "쥬"}
+LOW_CRIM_PFX = {"도", "고단", "고합", "고정", "노", "모", "초", "초기", "감고", "재고", "감노",
+                "재노", "허", "오", "고", "재고합", "형공", "형상", "형재", "전도"}
+LOW_ADMIN_PFX = {"구합", "구단", "두", "누", "행", "구"}
+
+
+def pfx_crim_low(case_no):
+    """하급심 형사 사건번호 — 기존 pfx_crim 에 1심 고정·재고합·옛 형사 부호를 더한다."""
+    return prefix_of(case_no) in LOW_CRIM_PFX
+
+
+def classify_low(court, case_no, name, *texts):
+    """하급심 판례 분야 — 법원·사건번호 접두어를 먼저 보고, 나머지는 기존 규칙."""
+    if court and "가정법원" in court:
+        return "family"
+    if court == "특허법원":
+        return "civil"
+    p = prefix_of(case_no)
+    if p in LOW_FAMILY_PFX:
+        return "family"
+    if p in LOW_CRIM_PFX:
+        if any(k in (name or "") for k in ("교통사고처리특례법", "도주치상", "도주치사",
+                                            "중상해교통사고", "교통사고처리")):
+            return "traffic"
+        return "criminal"
+    if p in LOW_ADMIN_PFX:
+        return "admin"
+    cat, _by = classify_why(case_no, name, *texts)
+    return cat
+
+
+def low_reason(full):
+    """하급심 전문에서 【이유】 원문을 꺼낸다 (판시사항·판결요지가 없는 하급심 다수)."""
+    t = full or ""
+    m = re.search(r"【\s*이\s*유\s*】(.*)", t, re.S)
+    if m:
+        x = m.group(1)
+        x = re.split(r"【\s*(?:증\s*거|첨\s*부|관련\s*법령|별\s*지)\s*】", x)[0]
+        return clean(x)
+    return ""
+
+
+LOW_HEAD = re.compile(r"(요\s*지|기초\s*사실|처분의?\s*경위|범죄\s*사실|공소\s*사실|인정\s*사실|사실\s*관계|"
+                      r"청구\s*취지|원심\s*판결|제1심\s*판결|이\s*법원의?\s*판단|항소\s*이유|"
+                      r"소송\s*경과|당사자의?\s*주장)")
+
+
+def low_kp(text, cat=""):
+    """하급심 전문에서 핵심 쟁점 한 문장 — 머리말·법조문 인용·절차 문장은 건너뛰고 고른다."""
+    for s in _sents(text, 2600):
+        x = re.sub(r"^\s*(?:\d+\.\s*|[가-하]\.\s*|\(\d+\)\s*|[-•※]\s*)", "", s).strip(" ,·")
+        x = re.sub(r"^(?:다만|그런데|그러나|한편|또한|결론|이에)\s*,?\s*", "", x)
+        if len(x) < 30 or len(x) > 260:
+            continue
+        if LOW_HEAD.search(x) and len(x) < 90:
+            continue
+        if re.match(r"^(?:그렇다면|따라서|그러므로|결국)", x):
+            continue
+        if "이하" in x and "한다" in x:
+            continue
+        if re.search(r"(제\s*\d+\s*조|민사소송법|형사소송법|그대로\s*인용|설시할\s*이유|기재와\s*같)", x):
+            continue
+        if x.endswith(("요지", "사실", "경위", "관계", "취지")):
+            continue
+        return tidy(plain_party(x, cat), 108)
+    return ""
+
+
+def verdict_low_post(v, o):
+    """하급심 주문에서 기존 규칙이 놓친 인용(무효확인·철거·인도·반환 등)을 보정한다."""
+    if v != "기타":
+        return v
+    if re.search(r"(무효임을\s*확인한다|무효로\s*한다|존재하지\s*아니함을\s*확인한다|"
+                 r"인도하라|철거하라|반환하라|상환하라|허가한다|승인한다)", o or ""):
+        return "인용"
+    return v
 
 
 def first_sentence(text, limit=90):
@@ -1343,6 +1423,81 @@ def main():
         }
         rich.append(full)
         items.append(light)
+
+    # ── 하급심(1·2심) 판례 (data/raw/low_*.json) ──────────────────
+    for path in sorted(glob.glob(os.path.join(RAW, "low_*.json"))):
+        if not re.match(r"^low_\d+\.json$", os.path.basename(path)):
+            continue
+        r = json.load(open(path, encoding="utf-8"))
+        cid = str(r.get("seq") or "")
+        if not cid:
+            continue
+        raw_name = r.get("case_name") or ""
+        name = clean(raw_name)
+        name = re.sub(r"\[[^\]]*\]$", "", name).strip()
+        if not name:
+            continue
+        bsum = bsum_of(raw_name)
+        case_no = clean(r.get("case_no"))
+        date = r.get("date") or ""
+        if not re.match(r"^\d{4}-\d{2}-\d{2}$", date):
+            continue
+        court = r.get("court") or "법원"
+        issues = clean(r.get("issues"))
+        holding = clean(r.get("holding"))
+        if holding.startswith("【"):
+            holding = LABEL_RE.sub("", holding)
+        fulltext = r.get("full") or ""
+        reason = ""
+        if len(holding) < 120 and len(issues) < 150:
+            reason = low_reason(fulltext) or clean(fulltext)
+        elif len(holding) + len(issues) < 500:
+            reason = low_reason(fulltext)      # 요지가 짧으면 전문의 이유도 함께 보여 준다
+        if len(holding) < 120 and len(issues) < 150 and len(reason) < 120:
+            continue          # 판시사항·요지·전문 어느 것도 없으면 싣지 않는다
+        cat = classify_low(court, case_no, name, issues[:600])
+        order = extract_order(fulltext)
+        kind = r.get("kind") or "판결"
+        verdict = verdict_of(case_no, cat, order, holding or reason, pfx_crim_low)
+        verdict = verdict_low_post(verdict, order)
+        kp = key_point_of(issues) or first_sentence(holding, 100)
+        if not kp:
+            kp = low_kp(reason, cat) or first_sentence(reason, 100) or name[:110]
+        order_short = order.split("다.")[0] + "다." if "다." in order else order
+        order_short = clean(order_short)[:150]
+        summary = summary_of(cat, name, court, date, kind, kp, verdict, order_short, issues,
+                             holding, fulltext, bsum)
+        a, b = comic_of(cat, kp, holding or reason[:1500], verdict, order, issues, name,
+                        fulltext, cid)
+        snip = clean(re.sub(r"^\d+\.\s*", "", order_short or ""))
+        if len(snip) < 24:
+            snip = kp
+        if len(snip) > SNIP_MAX:
+            snip = snip[:SNIP_MAX].rstrip(" ,·") + "…"
+        body = name + " " + kp + " " + issues + " " + holding + " " + reason[:1500]
+        tags = tag_text(body, VOCAB, VOCAB_ALL)
+        src = r.get("src") or f"https://www.law.go.kr/LSW/precInfoP.do?precSeq={cid}&viewCls=precInfoP"
+        fq = form_q(cat, name)
+        light = {
+            "id": cid, "cat": cat, "catnm": CAT_NAME[cat][0], "name": name,
+            "court": court, "date": date, "kind": kind, "case_no": case_no,
+            "verdict": verdict, "vgroup": VGROUP.get(verdict, "기타"),
+            "key_point": kp, "summary": summary, "form_q": fq,
+            "evidence": EVIDENCE.get(cat, []), "comic_a": a, "comic_b": b,
+            "src": src, "tags": tags, "snip": snip, "o": order_short, "feat": 0,
+            "low": True,
+        }
+        fullchunk = {
+            "id": cid, "order": order[:1200], "issues": issues[:6000],
+            "holding": holding[:7000], "reason": reason[:2400],
+            "summary": summary, "key_point": kp, "form_q": fq,
+            "comic_a": a, "comic_b": b, "kind": kind,
+            "court": court, "date": date, "case_no": case_no, "name": name,
+            "low": True, "src": src,
+        }
+        rich.append(fullchunk)
+        items.append(light)
+
     # ── 헌법재판소 결정례 (data/raw/detc_*.json) ──────────────────
     for path in sorted(glob.glob(os.path.join(RAW, "detc_*.json"))):
         if os.path.basename(path) == "detc_list.json":
@@ -1542,10 +1697,17 @@ def main():
         rich.append(fullchunk)
         items.append(light)
 
-    # 중복(사건번호+사건명) 정리
-    seen, out = set(), []
+    # 중복 정리 — 기존 항목은 (사건번호+사건명) 그대로, 하급심은 (법원+사건번호) 기준
+    seen, seen_low, out = set(), set(), []
     for it in items:
         k = (it["case_no"], it["name"])
+        if it.get("low"):
+            lk = (it["court"], it["case_no"])
+            if lk in seen_low or k in seen:
+                continue
+            seen_low.add(lk)
+            out.append(it)
+            continue
         if k in seen:
             continue
         seen.add(k)
@@ -1597,6 +1759,7 @@ def main():
     kinds = {it["id"]: it["kind"] for it in out if it["kind"] != "판결"}
     cc_ids = [it["id"] for it in out if it.get("cc")]
     kca_ids = [it["id"] for it in out if it.get("kca")]
+    low_ids = [it["id"] for it in out if it.get("low")]
     meta = {
         "v": 2,
         "total": len(out),
@@ -1604,10 +1767,11 @@ def main():
         "cc": cc_ids,
         "kca_total": len(kca_ids),
         "kca": kca_ids,
+        "low_total": len(low_ids),
         "updated": max((it["date"] for it in out), default=""),
         "built": __import__("datetime").date.today().isoformat(),
         "cats": {c: sum(1 for it in out if it["cat"] == c) for c in ORDER},
-        "source": "국가법령정보센터(law.go.kr) 공개 판례 · 헌법재판소 결정례 · 한국소비자원 소비자분쟁조정위원회 결정사례(kca.go.kr)",
+        "source": "국가법령정보센터(law.go.kr) 공개 판례(대법원·고등법원·지방법원·행정법원·가정법원·특허법원 등) · 헌법재판소 결정례 · 한국소비자원 소비자분쟁조정위원회 결정사례(kca.go.kr)",
     }
     index = {
         "v": 2,
@@ -1616,6 +1780,7 @@ def main():
         "cc_total": len(cc_ids),
         "cc": cc_ids,
         "kca_total": len(kca_ids),
+        "low_total": len(low_ids),
         "cats": meta["cats"],
         "cols": COLS,
         "court": court_dict,

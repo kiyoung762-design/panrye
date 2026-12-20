@@ -31,6 +31,15 @@ const VGROUPS = [
 ];
 const VCLS = { 유죄: 'b-you', 무죄: 'b-mu', 인용: 'b-in', 기각: 'b-gi', 파기: 'b-pa', 각하: 'b-gak', 기타: 'b-etc' };
 const SRCGROUPS = [['all', '출처 전체'], ['court', '법원 판례'], ['cc', '헌재 결정례'], ['kca', '소비자분쟁조정']];
+const IGROUPS = [['all', '심급 전체'], ['1', '1심'], ['2', '2심'], ['3', '3심']];
+/* 심급 — 법원명으로 판단 (대법원=3심, 고등법원·특허법원=2심, 그 밖 법원=1심) */
+function instOf(it) {
+  if (!it || it.cc || it.kca) return '';
+  const c = String(it.court || '');
+  if (c === '대법원') return '3';
+  if (/고법|고등법원|특허법원/.test(c)) return '2';
+  return '1';
+}
 /* 헌법재판소 결정례 결론(위헌·합헌·각하·인용 등) → 색 그룹 */
 function ccGroup(v) {
   const t = String(v || '');
@@ -46,13 +55,15 @@ function kcaGroup(v) {
   if (/각하/.test(t)) return '각하';
   return '인용';
 }
-/* 출처 배지 — 헌재 결정 / 분쟁조정 */
+/* 출처·심급 배지 — 헌재 결정 / 분쟁조정 / 1심·2심 */
 function srcTags(it) {
+  const ins = instOf(it);
+  const itag = (ins === '1' || ins === '2') ? `<span class="inst-tag i${ins}">${ins}심</span>` : '';
   return (it.cc ? '<span class="cc-tag">헌재 결정</span>' : '') +
-    (it.kca ? '<span class="kca-tag">분쟁조정</span>' : '');
+    (it.kca ? '<span class="kca-tag">분쟁조정</span>' : '') + itag;
 }
 
-const DATA_VER = '20261220-kca1';
+const DATA_VER = '20261220-low1';
 const CATNM = {};
 CATS.forEach(([k, n]) => { CATNM[k] = n; });
 /* 판결 이름 → 색 그룹 (도구 build.py 의 VGROUP 과 같다) */
@@ -115,7 +126,7 @@ const EV_TOPIC = [
     '수술·시술 동의서', 'CT·MRI 등 영상 CD', '진료비 세부내역서', '의료분쟁조정중재원 감정 안내']]
 ];
 
-const S = { all: [], view: 'feed', cat: 'all', vg: 'all', src: 'all', q: '', page: 1, per: 24,
+const S = { all: [], view: 'feed', cat: 'all', vg: 'all', src: 'all', inst: 'all', q: '', page: 1, per: 24,
             featured: [], kinds: {}, total: 0, ccCount: 0, kcaCount: 0, modalId: null };
 const $ = (s, r) => (r || document).querySelector(s);
 const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
@@ -250,7 +261,11 @@ function matchQ(it, q) {
   if (!q) return true;
   const tk = tokens(q);
   if (!tk.length) return true;
-  const hay = (it.name + ' ' + it.case_no + ' ' + it.snip + ' ' + it.kw + ' ' + it.catnm + ' ' + it.court + (it.cc ? ' 헌재 헌법재판소 헌재결정 헌법재판소 결정례' : '') + (it.kca ? ' 소비자분쟁조정 소비자원 한국소비자원 분쟁조정 결정사례 조정결정' : '')).toLowerCase();
+  const ct = String(it.court || '');
+  const ctFull = ct.replace(/지법/g, '지방법원').replace(/고법/g, '고등법원').replace(/행법/g, '행정법원');
+  const ins = instOf(it);
+  const insKw = ins === '1' ? ' 1심 제1심 지방법원' : (ins === '2' ? ' 2심 제2심 고등법원 항소심' : (ins === '3' ? ' 3심 제3심 대법원 상고심' : ''));
+  const hay = (it.name + ' ' + it.case_no + ' ' + it.snip + ' ' + it.kw + ' ' + it.catnm + ' ' + it.court + ' ' + ctFull + insKw + (it.cc ? ' 헌재 헌법재판소 헌재결정 헌법재판소 결정례' : '') + (it.kca ? ' 소비자분쟁조정 소비자원 한국소비자원 분쟁조정 결정사례 조정결정' : '')).toLowerCase();
   return tk.every(t => hitToken(hay, t));
 }
 function filtered() {
@@ -258,6 +273,7 @@ function filtered() {
     (S.cat === 'all' || it.cat === S.cat) &&
     (S.vg === 'all' || it.vgroup === S.vg) &&
     (S.src === 'all' || (S.src === 'cc' ? !!it.cc : (S.src === 'kca' ? !!it.kca : (!it.cc && !it.kca)))) &&
+    (S.inst === 'all' || instOf(it) === S.inst) &&
     matchQ(it, S.q));
 }
 
@@ -273,6 +289,8 @@ function renderChips() {
   v.innerHTML = VGROUPS.map(([k, n]) => `<button class="chip${S.vg === k ? ' on' : ''}" data-vg="${k}">${n}</button>`).join('');
   const sc = $('#sChips');
   if (sc) sc.innerHTML = SRCGROUPS.map(([k, n]) => `<button class="chip${S.src === k ? ' on' : ''}" data-src="${k}">${n}</button>`).join('');
+  const ic = $('#iChips');
+  if (ic) ic.innerHTML = IGROUPS.map(([k, n]) => `<button class="chip${S.inst === k ? ' on' : ''}" data-inst="${k}">${n}</button>`).join('');
 }
 function cardHTML(it) {
   const snip = it.snip || it.name;
@@ -295,7 +313,7 @@ function renderFeed() {
   const items = filtered();
   const list = $('#list');
   const shown = items.slice(0, S.page * S.per);
-  $('#count').innerHTML = `<b>${items.length.toLocaleString()}</b> 건 · 국가법령정보센터(law.go.kr) 공개 판례·헌재결정례 · 한국소비자원 분쟁조정 결정사례 원문 기준`;
+  $('#count').innerHTML = `<b>${items.length.toLocaleString()}</b> 건 · 국가법령정보센터(law.go.kr) 공개 판례(1·2·3심)·헌재결정례 · 한국소비자원 분쟁조정 결정사례 원문 기준`;
   list.innerHTML = shown.length
     ? shown.map(cardHTML).join('')
     : `<div class="empty"><b>해당하는 판례가 없습니다</b>검색어나 필터를 바꿔 보세요.</div>`;
@@ -557,8 +575,11 @@ function rawHTML(d) {
       part('이유', reason, spR);
   }
   const sp = hlSpans(d);
+  const rsn = String(d.reason || '');
+  const spR = rsn ? hlPick(rsn, 2, 12, rsn.length > 400 ? 0.3 : 0) : [];
   return part('판결요지', d.holding || '', sp.holding) +
     part('판시사항', d.issues || '', sp.issues) +
+    part('이유', rsn, spR) +
     part('주문', d.order || '', []);
 }
 
@@ -580,7 +601,7 @@ async function openModal(id) {
   const st = proTeaserState();
   const quotaChip = (!locked && gate.reason === 'teaser' && st.enabled)
     ? `<span class="quota-chip">🎁 무료 열람 ${st.used}/${st.limit}건 사용 · 오늘 ${st.remaining}건 남음</span>` : '';
-  const rawHead = it.kca ? '📄 실제 조정결정 원문' : (it.cc ? '📄 실제 결정문 원문' : '📄 실제 판결요지');
+  const rawHead = it.kca ? '📄 실제 조정결정 원문' : (it.cc ? '📄 실제 결정문 원문' : (instOf(it) && it.court !== '대법원' ? '📄 실제 판결문 원문' : '📄 실제 판결요지'));
   const detailHTML = locked
     ? lockCardHTML(gate.reason, { id: 'teaserLock' })
     : `<div class="blk"><h3>⚖️ 핵심 쟁점</h3><p class="kp" id="kpBox">불러오는 중…</p></div>
@@ -623,7 +644,7 @@ async function openModal(id) {
       ${detailHTML}
 
       <div class="srcbox" data-case-no="${esc(it.case_no)}">
-        <div class="srcl"><span aria-hidden="true">🏛️</span><b>출처</b> ${it.kca ? '한국소비자원 소비자분쟁조정위원회 결정사례 (kca.go.kr · 품목별 분쟁조정결정사례)' : (it.cc ? '법제처 국가법령정보센터(law.go.kr) 헌법재판소 결정례' : '법제처 국가법령정보센터(law.go.kr) 대법원·각급 법원 공개 판례 · 헌법재판소 결정례')}</div>
+        <div class="srcl"><span aria-hidden="true">🏛️</span><b>출처</b> ${it.kca ? '한국소비자원 소비자분쟁조정위원회 결정사례 (kca.go.kr · 품목별 분쟁조정결정사례)' : (it.cc ? '법제처 국가법령정보센터(law.go.kr) 헌법재판소 결정례' : '법제처 국가법령정보센터(law.go.kr) 대법원·고등법원·지방법원 등 1·2·3심 공개 판례 · 헌법재판소 결정례')}</div>
         <p class="srcp">${it.kca ? `결정사례 <b>${esc(it.case_no)}</b> · 한국소비자원 소비자분쟁조정위원회 공개 결정문` : `사건번호 <b>${esc(it.case_no)}</b> 기준 원문 확인 가능`}${it.kca ? ' · 한국소비자원 누리집 저작권정책에 따라 출처를 표시합니다' : ''}</p>
         <a class="btn ghost" href="${esc(it.src)}" target="_blank" rel="noopener">🔗 ${it.kca ? '한국소비자원에서 결정사례 원문 보기' : `국가법령정보센터에서 ${it.cc ? '결정례' : '판례'} 원문 보기`}</a>
       </div>
@@ -1099,6 +1120,11 @@ function bind() {
   if (sch) sch.addEventListener('click', e => {
     const b = e.target.closest('[data-src]'); if (!b) return;
     S.src = b.dataset.src; S.page = 1; renderChips(); renderFeed();
+  });
+  const ich = $('#iChips');
+  if (ich) ich.addEventListener('click', e => {
+    const b = e.target.closest('[data-inst]'); if (!b) return;
+    S.inst = b.dataset.inst; S.page = 1; renderChips(); renderFeed();
   });
   const si = $('#q');
   si.addEventListener('input', () => {
