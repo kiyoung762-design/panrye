@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=5">
 <title>세모판 — 세상에 모든 판례를 한눈에</title>
-<meta name="description" content="세모판(세상에 모든 판례) — 사기·대여금·공사대금·전세보증금·산재·교통사고·이혼·행정처분·소비자분쟁까지, 국가법령정보센터에 공개된 대법원·각급 법원 판례와 헌법재판소 결정례, 한국소비자원 소비자분쟁조정위원회 결정사례를 쉬운 3줄 요약과 만화로 한눈에 보고 검색하는 앱.">
+<meta name="description" content="세모판(세상에 모든 판례) — 사기·대여금·공사대금·전세보증금·산재·교통사고·이혼·행정처분·소비자분쟁·금융분쟁까지, 국가법령정보센터에 공개된 대법원·각급 법원 판례와 헌법재판소 결정례, 한국소비자원 소비자분쟁조정위원회 결정사례, 금융감독원 금융분쟁조정위원회 결정례·분쟁조정사례를 쉬운 3줄 요약과 만화로 한눈에 보고 검색하는 앱.">
 <meta name="theme-color" content="#070d18">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -12,7 +12,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="assets/icons/icon-192.png">
 <link rel="apple-touch-icon" href="assets/icons/icon-192.png">
-<link rel="stylesheet" href="styles.css?v=25">
+<link rel="stylesheet" href="styles.css?v=26">
 <script>/* 오프닝 화면을 이미 본 세션이면 깜빡임 없이 건너뛴다 */try{var _seen=sessionStorage.getItem('semopan_opening_v3')==='1';var _force=/(^|[?&])opening=1/.test(location.search);if(_seen&&!_force)document.documentElement.className+=' splash-skip';}catch(e){}</script>
 </head>
 <body>
@@ -96,7 +96,7 @@
     <p class="splash-count">판례·헌재·분쟁조정 <b id="splashCount">전체</b></p>
     <p class="splash-tagline">어려운 법률정보 알기쉽게 풀어드립니다</p>
   </div>
-  <p class="splash-src">출처: 법제처 국가법령정보센터(law.go.kr) 1·2·3심 공개 판례 · 헌법재판소 결정례 · 한국소비자원 소비자분쟁조정위원회 결정사례</p>
+  <p class="splash-src">출처: 법제처 국가법령정보센터(law.go.kr) 1·2·3심 공개 판례 · 헌법재판소 결정례 · 한국소비자원 소비자분쟁조정위원회 결정사례 · 금융감독원 금융분쟁조정위원회 결정례·분쟁조정사례</p>
 </div>
 <script>/* 오프닝: 약 5초 뒤 사라지고, 누르면 바로 닫힌다 (app.js와 무관하게 동작) */
 (function(){
@@ -131,11 +131,11 @@
     <span class="today" id="todayVisitors" hidden aria-live="polite" title="오늘 이 앱을 찾은 방문자 수">👀 오늘 방문자 <b id="todayCount">0</b>명</span>
   </div>
   <a class="srcbadge" href="https://www.law.go.kr/" target="_blank" rel="noopener"
-     aria-label="판례·결정 출처: 법제처 국가법령정보센터(law.go.kr) 공개 판례 · 헌법재판소 결정례 · 한국소비자원 소비자분쟁조정위원회 결정사례 — 새 창에서 열기">
+     aria-label="판례·결정 출처: 법제처 국가법령정보센터(law.go.kr) 공개 판례 · 헌법재판소 결정례 · 한국소비자원 소비자분쟁조정위원회 결정사례 · 금융감독원 금융분쟁조정위원회 결정례·분쟁조정사례 — 새 창에서 열기">
     <span class="si" aria-hidden="true">🏛️</span>
     <span class="st">
-      <b>판례·결정 출처</b> 법제처 국가법령정보센터(law.go.kr) · 한국소비자원(kca.go.kr)
-      <em>대법원·고등법원·지방법원·행정법원 등 1·2·3심 공개 판례 · 헌법재판소 결정례 · 한국소비자원 소비자분쟁조정위원회 결정사례</em>
+      <b>판례·결정 출처</b> 법제처 국가법령정보센터(law.go.kr) · 한국소비자원(kca.go.kr) · 금융감독원(fss.or.kr)
+      <em>대법원·고등법원·지방법원·행정법원 등 1·2·3심 공개 판례 · 헌법재판소 결정례 · 한국소비자원 소비자분쟁조정위원회 결정사례 · 금융감독원 금융분쟁조정위원회 결정례·분쟁조정사례</em>
     </span>
     <span class="sgo" aria-hidden="true">↗</span>
   </a>
@@ -210,7 +210,7 @@
       </div>
     </div>
 
-    <p class="disclaim">⚠️ 본 기능은 국가법령정보센터에 공개된 실제 판례·헌법재판소 결정례와 한국소비자원 소비자분쟁조정위원회 결정사례를 매칭해 제공하는 <b>참고용 정리</b>이며, 정식 법률 자문·대리를 대신하지 않습니다. 실제 사건은 변호사와 상담하세요.</p>
+    <p class="disclaim">⚠️ 본 기능은 국가법령정보센터에 공개된 실제 판례·헌법재판소 결정례와 한국소비자원 소비자분쟁조정위원회 결정사례, 금융감독원 금융분쟁조정위원회 결정례·분쟁조정사례를 매칭해 제공하는 <b>참고용 정리</b>이며, 정식 법률 자문·대리를 대신하지 않습니다. 실제 사건은 변호사와 상담하세요.</p>
   </div>
 
   <form class="chatbar" id="chatForm">
@@ -223,8 +223,8 @@
 
 <!-- ═══ 푸터 — 판례 출처·참고용 고지 ═══ -->
 <footer class="appfoot">
-  <p class="fsrc"><span aria-hidden="true">🏛️</span> 판례·헌재결정·분쟁조정 출처 — 법제처 국가법령정보센터(law.go.kr) 대법원·고등법원·지방법원·행정법원 등 1·2·3심 공개 판례 · 헌법재판소 결정례 · 한국소비자원 소비자분쟁조정위원회 결정사례(kca.go.kr)</p>
-  <p class="fnote">대법원·고등법원·지방법원 등 각급 법원 1·2·3심 판결문, 헌법재판소 결정문, 한국소비자원 「품목별 분쟁조정결정사례」 원문에서 가져왔으며, 창작·각색된 사례는 없습니다. 소비자분쟁조정 결정사례는 한국소비자원 누리집 저작권정책에 따라 출처를 표시하며, 원문은 바꾸지 않고 그대로 보여 줍니다.</p>
+  <p class="fsrc"><span aria-hidden="true">🏛️</span> 판례·헌재결정·분쟁조정 출처 — 법제처 국가법령정보센터(law.go.kr) 대법원·고등법원·지방법원·행정법원 등 1·2·3심 공개 판례 · 헌법재판소 결정례 · 한국소비자원 소비자분쟁조정위원회 결정사례(kca.go.kr) · 금융감독원 금융분쟁조정위원회 결정례·분쟁조정사례(fss.or.kr)</p>
+  <p class="fnote">대법원·고등법원·지방법원 등 각급 법원 1·2·3심 판결문, 헌법재판소 결정문, 한국소비자원 「품목별 분쟁조정결정사례」 원문에서 가져왔으며, 창작·각색된 사례는 없습니다. 소비자분쟁조정 결정사례는 한국소비자원 누리집 저작권정책에 따라 출처를 표시하며, 원문은 바꾸지 않고 그대로 보여 줍니다. 금융분쟁조정 결정례·사례는 금융감독원이 공개한 결정문·사례 원문에서 가져왔으며 출처(fss.or.kr)를 표시합니다.</p>
   <p class="fwarn">⚠️ 요약·해설은 참고용이며 법률 자문이 아닙니다. 실제 사건은 변호사와 상담하세요.</p>
   <button type="button" class="teaserfoot" id="teaserFoot" hidden></button>
   <p class="fmeta">세모판 · 세상에 모든 판례를 한눈에</p>
@@ -237,7 +237,7 @@
 </nav>
 
 <div class="modal" id="modal"></div>
-<script src="app.js?v=36"></script>
+<script src="app.js?v=37"></script>
 <script src="pro.js?v=6"></script>
 </body>
 </html>

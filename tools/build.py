@@ -1321,6 +1321,77 @@ def summary_kca(cat, name, synopsis, claim, judgment, decision, verdict, court="
     return [line1, line2, line3]
 
 
+
+# ── 금융감독원 금융분쟁조정위원회 결정례·분쟁조정사례 (fss_*.json) ──────
+def classify_fss(area, kind, title, claim="", reason=""):
+    """권역(보험/금융투자/은행·중소서민)과 제목·본문 키워드로 기존 14개 분야에 편입."""
+    t = title or ""
+    k = (kind or "") + " " + (area or "")
+    if area == "보험" or KCA_INS.search(t) or KCA_INS.search(k):
+        return "insurance"
+    if KCA_MED.search(t):
+        return "medical"
+    if KCA_NEI.search(t):
+        return "neighbor"
+    if KCA_HOU.search(t):
+        return "housing"
+    if KCA_EST.search(t) and not re.search(r"차량|렌터카|결혼", t):
+        return "estate"
+    if KCA_BLD2.search(t):
+        return "build"
+    if KCA_TRF.search(t):
+        return "traffic"
+    return "civil"
+
+
+def vgroup_fss(v):
+    v = str(v or "")
+    if "기각" in v:
+        return "기각"
+    if "각하" in v:
+        return "각하"
+    return "인용"
+
+
+def key_point_fss(order, reason, claim, title, case_no=""):
+    for src in (order, reason, claim):
+        x = kca_pick_reason(kca_sents(src or "", 1600), min_len=18)
+        if x:
+            return x
+    return kca_tidy(title or case_no or "", 110)
+
+
+def summary_fss(r, cat, name, verdict):
+    """3줄 요약 — ①무슨 일 ②위원회가 따진 점 ③결과"""
+    is_case = r.get("type") == "case"
+    if is_case:
+        s1 = kca_pick_first(kca_sents(r.get("summary") or "", 1400))
+        s2 = kca_pick_first(kca_sents(r.get("issue") or "", 800))
+        s3 = kca_pick_first(kca_sents(r.get("result") or "", 1400))
+    else:
+        s1 = kca_pick_first(kca_sents(r.get("claim") or "", 1200))
+        s2 = kca_pick_reason(kca_sents(r.get("reason") or "", 1800), min_len=22)
+        s3 = kca_pick_first(kca_sents(r.get("order") or "", 600))
+    if not s1:
+        s1 = f"{name} 사안입니다." if name else "금융분쟁조정 사안입니다."
+    elif re.search(r"(?:하라|하시오|바라)[.\s]*$", s1):
+        s1 = re.sub(r"(?:하라|하시오|바라)[.\s]*$", "라고 요구했습니다.", s1)
+    elif not s1.endswith((".", "?", "…", "다", "요")):
+        s1 = s1.rstrip(". ") + " 사안입니다."
+    if s2:
+        s2 = ("쟁점은 " + s2) if is_case else ("금융분쟁조정위원회는 " + s2)
+        if not s2.endswith((".", "?", "요", "다", "…")):
+            s2 += "."
+    else:
+        s2 = f"{name}의 쟁점을 따졌습니다." if name else "쟁점을 따졌습니다."
+    if is_case:
+        s3 = ("처리결과는 " + (s3 or "사례를 참고하세요.")) if s3 else "처리 결과는 사례 원문을 참고하세요."
+        if not s3.endswith((".", "?", "요", "다", "…")):
+            s3 += "."
+    else:
+        s3 = f"결정은 {verdict}입니다." + (f" {s3}" if s3 else "")
+    return [s1, s2, s3]
+
 def load_curated():
     p = os.path.join(ROOT, "data", "curated.json")
     if os.path.exists(p):
@@ -1337,6 +1408,7 @@ def main():
     print("검색 꼬리표 사전", len(VOCAB), "개")
     items = []
     rich = []
+    FSS_SRC = {}
     for path in sorted(glob.glob(os.path.join(RAW, "prec_*.json"))):
         r = json.load(open(path, encoding="utf-8"))
         case_no = clean(r.get("case_no"))
@@ -1697,6 +1769,124 @@ def main():
         rich.append(fullchunk)
         items.append(light)
 
+    # ── 금융감독원 금융분쟁조정위원회 결정례·분쟁조정사례 (data/raw/fss_*.json) ──
+    for path in sorted(glob.glob(os.path.join(RAW, "fss*.json"))):
+        r = json.load(open(path, encoding="utf-8"))
+        cid = str(r.get("id") or "")
+        if not cid or not cid.startswith("fss"):
+            continue
+        is_case = r.get("type") == "case"
+        name = clean(r.get("title") or "")
+        if not name or "사례집" in name:
+            continue
+        date = str(r.get("date") or "")
+        m = re.match(r"(\d{4})[.\-/ ]?\s*(\d{1,2})[.\-/ ]?\s*(\d{1,2})", date)
+        if m:
+            date = f"{m.group(1)}-{int(m.group(2)):02d}-{int(m.group(3)):02d}"
+        area = clean(r.get("area") or "")
+        kind_l = clean(r.get("kind") or "")
+        case_no = clean(r.get("case_no") or "")
+        court = "금융분쟁조정위원회"
+        if is_case:
+            synopsis = kca_text(r.get("summary") or "")
+            claim = kca_text(r.get("issue") or "")
+            judgment = kca_text(r.get("result") or "")
+            decision = kca_text(r.get("tip") or "")
+            order_txt = ""
+        else:
+            order_txt = kca_text(r.get("order") or "")
+            claim = kca_text(r.get("claim") or "")
+            judgment = kca_text(r.get("reason") or "")
+            synopsis = ""
+            decision = order_txt
+        if len(synopsis) + len(claim) + len(judgment) + len(order_txt) < 60 and not is_case:
+            continue
+        cat = classify_fss("" if is_case else area, kind_l, name, claim, judgment)
+        verdict = clean(r.get("verdict") or ("조정사례" if is_case else "조정결정"))
+        if is_case and verdict not in ("조정사례", "조정결정", "기각", "각하"):
+            verdict = "조정사례"
+        vg = vgroup_fss(verdict)
+        kp = key_point_fss(order_txt, judgment, claim, name, case_no)
+        ds = kca_sents(order_txt or judgment or synopsis, 600)
+        order_short = ""
+        if not is_case:
+            order_short = clean(re.sub(r"^\d+\.\s*", "", ds[0])) if ds else ""
+            order_short = kca_tidy(plain_party(order_short, cat), 150)
+        if not order_short:
+            order_short = kp
+        summary = summary_fss(r, cat, name, verdict)
+        a, b = comic_of(cat, kp, judgment[:1800], verdict, (order_txt or decision)[:1200],
+                        claim[:1500], name, claim[:800] + " " + judgment[:800] + " " + (order_txt or "")[:400], cid)
+        snip = clean(re.sub(r"^\d+\.\s*", "", order_short or ""))
+        if len(snip) < 24:
+            snip = kp
+        if len(snip) > SNIP_MAX:
+            snip = snip[:SNIP_MAX].rstrip(" ,·") + "…"
+        body = name + " " + area + " " + kind_l + " " + synopsis + " " + claim + " " + judgment[:2500] + " " + order_txt
+        tags = tag_text(body, VOCAB, VOCAB_ALL)
+        src = clean(r.get("url") or "https://www.fss.or.kr/")
+        FSS_SRC[cid] = src
+        fq = form_q(cat, name)
+        kind_nm = "분쟁조정사례" if is_case else "조정결정"
+        light = {
+            "id": cid,
+            "cat": cat,
+            "catnm": CAT_NAME[cat][0],
+            "name": name,
+            "court": court,
+            "date": date,
+            "kind": kind_nm,
+            "case_no": case_no,
+            "verdict": verdict,
+            "vgroup": vg,
+            "key_point": kp,
+            "summary": summary,
+            "form_q": fq,
+            "evidence": EVIDENCE.get(cat, []),
+            "comic_a": a,
+            "comic_b": b,
+            "src": src,
+            "tags": tags,
+            "snip": snip,
+            "o": order_short,
+            "feat": 0,
+            "fss": True,
+        }
+        fullchunk = {
+            "id": cid,
+            "fss": True,
+            "type": "case" if is_case else "decision",
+            "summary": summary,
+            "key_point": kp,
+            "form_q": fq,
+            "comic_a": a,
+            "comic_b": b,
+            "kind": kind_nm,
+            "verdict": verdict,
+            "court": court,
+            "date": date,
+            "case_no": case_no,
+            "name": name,
+            "area": area,
+            "bkind": kind_l,
+            "src": src,
+        }
+        if is_case:
+            fullchunk.update({
+                "민원내용": synopsis[:4000],
+                "쟁점": claim[:2000],
+                "처리결과": judgment[:4000],
+                "유의사항": decision[:2000],
+            })
+        else:
+            fullchunk.update({
+                "order": order_txt[:4000],
+                "claim": claim[:3000],
+                "reason": judgment[:9000],
+            })
+        rich.append(fullchunk)
+        items.append(light)
+
     # 중복 정리 — 기존 항목은 (사건번호+사건명) 그대로, 하급심은 (법원+사건번호) 기준
     seen, seen_low, out = set(), set(), []
     for it in items:
@@ -1759,6 +1949,7 @@ def main():
     kinds = {it["id"]: it["kind"] for it in out if it["kind"] != "판결"}
     cc_ids = [it["id"] for it in out if it.get("cc")]
     kca_ids = [it["id"] for it in out if it.get("kca")]
+    fss_ids = [it["id"] for it in out if it.get("fss")]
     low_ids = [it["id"] for it in out if it.get("low")]
     meta = {
         "v": 2,
@@ -1767,11 +1958,13 @@ def main():
         "cc": cc_ids,
         "kca_total": len(kca_ids),
         "kca": kca_ids,
+        "fss_total": len(fss_ids),
+        "fss": fss_ids,
         "low_total": len(low_ids),
         "updated": max((it["date"] for it in out), default=""),
         "built": __import__("datetime").date.today().isoformat(),
         "cats": {c: sum(1 for it in out if it["cat"] == c) for c in ORDER},
-        "source": "국가법령정보센터(law.go.kr) 공개 판례(대법원·고등법원·지방법원·행정법원·가정법원·특허법원 등) · 헌법재판소 결정례 · 한국소비자원 소비자분쟁조정위원회 결정사례(kca.go.kr)",
+        "source": "국가법령정보센터(law.go.kr) 공개 판례(대법원·고등법원·지방법원·행정법원·가정법원·특허법원 등) · 헌법재판소 결정례 · 한국소비자원 소비자분쟁조정위원회 결정사례(kca.go.kr) · 금융감독원 금융분쟁조정위원회 결정례·분쟁조정사례(fss.or.kr)",
     }
     index = {
         "v": 2,
@@ -1780,6 +1973,7 @@ def main():
         "cc_total": len(cc_ids),
         "cc": cc_ids,
         "kca_total": len(kca_ids),
+        "fss_total": len(fss_ids),
         "low_total": len(low_ids),
         "cats": meta["cats"],
         "cols": COLS,
@@ -1789,6 +1983,7 @@ def main():
         "tags": [VOCAB[i] for i in tag_dict],
         "kinds": kinds,
         "feat": feat,
+        "fss_src": {k: v for k, v in FSS_SRC.items() if k in keep},
         "items": rows,
     }
     json.dump(index, open(OUT, "w", encoding="utf-8"), ensure_ascii=False,
