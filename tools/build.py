@@ -13,6 +13,7 @@ import os
 import re
 import sys
 import glob
+import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RAW = os.path.join(ROOT, "data", "raw")
@@ -1392,6 +1393,140 @@ def summary_fss(r, cat, name, verdict):
         s3 = f"결정은 {verdict}입니다." + (f" {s3}" if s3 else "")
     return [s1, s2, s3]
 
+# ── 국민권익위원회 중앙행정심판위원회 행정심판재결례 (adm_*.json) ────────
+# 원천: law.go.kr 행정심판재결례 — 재결요지·주문·청구취지·이유 원문 그대로.
+# 분야: 사건명 규칙에 걸리는 것만 기존 분야로, 나머지는 admin(행정·기타).
+ADM_RULES = [
+    ("traffic", re.compile(r"운전면허|도로교통|자동차|주차|견인|교통|운수|화물|여객|철도|항공|차량|번호판|정기검사|검사유효|과속|음주운전|무면허|어린이보호구역")),
+    ("labor", re.compile(r"근로|산재|산업재해|임금|해고|노동|고용|직업|취업|산업안전|퇴직|중대재해|최저임금|기능장|직업능력")),
+    ("medical", re.compile(r"의료|병원|의사\s*면허|의사\s*자격|약사|약국|보건|요양|진료|수술|간호|마취|치과|한의|의약품|응급구조")),
+    ("insurance", re.compile(r"보험|공제")),
+    ("housing", re.compile(r"주택|임대|분양|재건축|재개발|정비사업|입주|전세|조합원|지역주택|공동주택")),
+    ("build", re.compile(r"건축|건설|공사|도급|하도급|시공|철거|개발행위|하자|불법건축|옥외광고")),
+    ("estate", re.compile(r"부동산|토지|등기|소유권|수용|손실보상|공시지가|지목|국유재산|공유재산|매매|농지|산지|개간")),
+    ("family", re.compile(r"양육|친권|가족|입양|출생|혼인|이혼")),
+    ("defamation", re.compile(r"명예훼손|모욕|언론|방송|게시글|댓글|집회|시위|저작권")),
+    ("neighbor", re.compile(r"층간소음|소음|악취|반려견|이웃")),
+]
+
+ADM_EVIDENCE = ["처분서(고지서·통지서) 원본과 송달 확인", "처분 사유 설명서·관련 법령·조례 사본",
+                "행정심판청구서 접수증·사건번호", "증거서류(계약서·영수증·사진·진단서 등)"]
+
+
+def classify_adm(name, claim="", reason=""):
+    t = name or ""
+    for cat, rx in ADM_RULES:
+        if rx.search(t):
+            return cat
+    return "admin"
+
+
+def verdict_adm(result, order=""):
+    """재결결과 — 인용·일부인용·기각·각하·감경·취소. 목록 값이 비거나 이상하면 주문에서 읽는다."""
+    v = clean(result or "").replace(",", " ")
+    o = order or ""
+    for label, rx in (("일부인용", r"일부\s*인용"), ("각하", r"각하"), ("기각", r"기각"),
+                      ("감경", r"감경"), ("취소", r"취소"), ("인용", r"인용")):
+        if re.search(rx, v):
+            return label
+    for label, rx in (("각하", r"각하"), ("기각", r"기각"), ("감경", r"감경"),
+                      ("인용", r"취소|인용")):
+        if re.search(rx, o):
+            return label
+    if re.search(r"변경(?:한다|하여|하고)", o):
+        return "감경"        # 원래 처분을 줄여 바꾸는 재결(영업정지 2개월 → 1개월, 정직 → 견책 등)
+    return "기타"
+
+
+def vgroup_adm(v):
+    v = str(v or "")
+    if "각하" in v:
+        return "각하"
+    if "기각" in v:
+        return "기각"
+    if re.search(r"인용|취소|감경|변경|무효", v):
+        return "인용"
+    return "기타"
+
+
+ADM_HEADLINE = re.compile(r"^\s*(?:사건명|사건번호|재결일자|재결결과)\s")
+ADM_HD = re.compile(r"^\s*(?:\d{1,2}\.\s*[^\n]{1,40}|[가-하]\.\s*[^\n]{1,40})\s*$", re.M)
+ADM_LEAD = re.compile(r"^(?:그러나|따라서|그런데|다만|한편|그렇다면|이에|살피건대|위\s*사정|이를\s*종합)[^\s]*\s*,?\s*")
+ADM_BAD = re.compile(r"^(?:다\s*음|사\s*건|청\s*구\s*인|피\s*청\s*구\s*인|○|◾|-|\*|※)")
+
+
+def adm_summary_body(t):
+    """재결요지 섹션은 대개 머리 4줄뿐 — 그 머리줄을 뺀 본문만 남긴다."""
+    lines = [ln.strip() for ln in (t or "").split("\n") if ln.strip()]
+    return "\n".join(ln for ln in lines if not ADM_HEADLINE.match(ln))
+
+
+def adm_reason(t):
+    return ADM_HD.sub("", (t or "").replace("\r", "")).strip()
+
+
+def adm_part(reason, pat):
+    """이유의 번호 절('1. 사건개요', '6. 결 론' …) 하나를 떼어 낸다."""
+    t = reason or ""
+    m = re.search(r"(?m)^\s*\d{1,2}\.\s*(?:" + pat + r")[^\n]*$", t)
+    if not m:
+        return ""
+    rest = t[m.end():]
+    ms = re.search(r"(?m)^\s*\d{1,2}\.\s*[가-하]", rest)
+    if ms:
+        rest = rest[:ms.start()]
+    return rest.strip()
+
+
+def adm_sents(text, cap=2400):
+    out = []
+    for p in kca_sents(adm_reason(text), cap):
+        p = ADM_LEAD.sub("", p).strip()
+        if len(p) >= 14:
+            out.append(p)
+    return out
+
+
+def key_point_adm(reason, claim, name, avoid=""):
+    av = (avoid or "").replace(" ", "")[:16]
+    for src in (reason, claim):
+        cands = [x for x in adm_sents(src, 2000) if not ADM_BAD.match(x)]
+        if av:
+            cands = [x for x in cands if x.replace(" ", "")[:16] != av]
+        x = kca_pick_reason(cands, avoid=avoid, min_len=20)
+        if x:
+            return x
+    return kca_tidy(name or "", 110)
+
+
+def summary_adm(cat, name, kp, verdict, order_short, claim, reason, raw_reason=None):
+    """행정심판재결례 3줄 요약 — ①무슨 일 ②중앙행정심판위원회가 따진 점 ③재결 결과"""
+    syn = adm_part(raw_reason or reason, r"사건\s*(?:의\s*)?개요") or claim or reason
+    s1 = kca_pick_first(adm_sents(syn, 1800))
+    if not s1:
+        s1 = f"{name} 사안입니다." if name else f"{CAT_NAME.get(cat, ('행정', ''))[0]} 행정심판 사안입니다."
+    else:
+        mreq = re.search(r"(취소|변경|확인|이행|원상회복|구제)한다[.\s]*$", s1)
+        if mreq:
+            s1 = s1[:mreq.start()] + mreq.group(1) + "해 달라고 요구했습니다."
+        elif re.search(r"(?:하라|하시오|바라|청구한다)[.\s]*$", s1):
+            s1 = re.sub(r"(?:하라|하시오|바라|청구한다)[.\s]*$", "라고 요구했습니다.", s1)
+        elif not s1.endswith((".", "?", "…", "다", "요")):
+            s1 = s1.rstrip(". ") + " 사안입니다."
+    k = (kp or "").strip()
+    if k and k.replace(" ", "")[:16] == s1.replace(" ", "")[:16]:
+        k = ""
+    if k:
+        line2 = f"중앙행정심판위원회가 따진 것은 {k}"
+        if not line2.endswith((".", "?", "요", "다", "…")):
+            legal = bool(re.search(r"(여부|법리|의미|요건|성립|해석|기준|책임|정당|위법|효력|한계|해당|인정)", k))
+            line2 += "." if legal else "입니다."
+    else:
+        line2 = f"{name}의 쟁점을 따졌습니다." if name else "행정심판 사안의 쟁점을 따졌습니다."
+    line3 = f"재결은 {verdict}입니다." + (f" {order_short}" if order_short else "")
+    return [s1, line2, line3]
+
+
 def load_curated():
     p = os.path.join(ROOT, "data", "curated.json")
     if os.path.exists(p):
@@ -1399,16 +1534,13 @@ def load_curated():
     return {}
 
 
-def main():
-    curated = load_curated()
-    featured = curated.pop("__featured__", []) if isinstance(curated, dict) else []
-    global VOCAB, VOCAB_ALL
-    VOCAB = load_vocab()
-    VOCAB_ALL = list(enumerate(VOCAB))
-    print("검색 꼬리표 사전", len(VOCAB), "개")
+G_CURATED = {}
+G_FEATURED = []
+
+
+def _src_prec():
     items = []
     rich = []
-    FSS_SRC = {}
     for path in sorted(glob.glob(os.path.join(RAW, "prec_*.json"))):
         r = json.load(open(path, encoding="utf-8"))
         case_no = clean(r.get("case_no"))
@@ -1443,7 +1575,7 @@ def main():
         verdict = verdict_of(case_no, cat, order, holding)
         kp = key_point_of(issues) or first_sentence(holding, 100)
         cid = r["seq"]
-        cur = curated.get(cid) or {}
+        cur = G_CURATED.get(cid) or {}
         order_short = order.split("다.")[0] + "다." if "다." in order else order
         order_short = clean(order_short)[:150]
         auto = summary_of(cat, name, court, date, kind, kp, verdict, order_short, issues,
@@ -1479,7 +1611,7 @@ def main():
             "tags": tags,
             "snip": snip,
             "o": order_short,
-            "feat": (featured.index(cid) + 1) if cid in featured else 0,
+            "feat": (G_FEATURED.index(cid) + 1) if cid in G_FEATURED else 0,
         }
         full = {
             "id": cid,
@@ -1497,6 +1629,12 @@ def main():
         items.append(light)
 
     # ── 하급심(1·2심) 판례 (data/raw/low_*.json) ──────────────────
+    return items, rich
+
+
+def _src_low():
+    items = []
+    rich = []
     for path in sorted(glob.glob(os.path.join(RAW, "low_*.json"))):
         if not re.match(r"^low_\d+\.json$", os.path.basename(path)):
             continue
@@ -1571,6 +1709,12 @@ def main():
         items.append(light)
 
     # ── 헌법재판소 결정례 (data/raw/detc_*.json) ──────────────────
+    return items, rich
+
+
+def _src_detc():
+    items = []
+    rich = []
     for path in sorted(glob.glob(os.path.join(RAW, "detc_*.json"))):
         if os.path.basename(path) == "detc_list.json":
             continue
@@ -1666,6 +1810,12 @@ def main():
         items.append(light)
 
     # ── 한국소비자원 소비자분쟁조정위원회 결정사례 (data/raw/kca_*.json) ──
+    return items, rich
+
+
+def _src_kca():
+    items = []
+    rich = []
     for path in sorted(glob.glob(os.path.join(RAW, "kca_*.json"))):
         if os.path.basename(path) == "kca_list.json":
             continue
@@ -1770,6 +1920,13 @@ def main():
         items.append(light)
 
     # ── 금융감독원 금융분쟁조정위원회 결정례·분쟁조정사례 (data/raw/fss_*.json) ──
+    return items, rich
+
+
+def _src_fss():
+    items = []
+    rich = []
+    fss_src = {}
     for path in sorted(glob.glob(os.path.join(RAW, "fss*.json"))):
         r = json.load(open(path, encoding="utf-8"))
         cid = str(r.get("id") or "")
@@ -1825,7 +1982,7 @@ def main():
         body = name + " " + area + " " + kind_l + " " + synopsis + " " + claim + " " + judgment[:2500] + " " + order_txt
         tags = tag_text(body, VOCAB, VOCAB_ALL)
         src = clean(r.get("url") or "https://www.fss.or.kr/")
-        FSS_SRC[cid] = src
+        fss_src[cid] = src
         fq = form_q(cat, name)
         kind_nm = "분쟁조정사례" if is_case else "조정결정"
         light = {
@@ -1887,7 +2044,164 @@ def main():
         rich.append(fullchunk)
         items.append(light)
 
+    # ── 국민권익위원회 중앙행정심판위원회 행정심판재결례 (data/raw/adm_*.json) ──
+    return items, rich, fss_src
+
+
+def _src_adm():
+    items = []
+    rich = []
+    for path in sorted(glob.glob(os.path.join(RAW, "adm_*.json"))):
+        if os.path.basename(path) == "adm_list.json":
+            continue
+        r = json.load(open(path, encoding="utf-8"))
+        seq = str(r.get("seq") or r.get("decc_seq") or "")
+        if not seq:
+            continue
+        cid = "adm" + seq
+        name = clean(re.sub(r"\s+", " ", r.get("name") or ""))
+        name = re.sub(r"\[[^\]]*\]$", "", name).strip()
+        if not name:
+            continue
+        case_no = clean(r.get("case_no") or "")
+        date = str(r.get("date") or "")
+        if re.match(r"^\d{8}$", date):
+            date = f"{date[:4]}-{date[4:6]}-{date[6:]}"
+        elif not re.match(r"^\d{4}-\d{2}-\d{2}$", date):
+            date = ""
+        order = clean(r.get("order") or "")
+        claim = kca_text(r.get("claim") or "")
+        raw_reason = kca_text(r.get("reason") or "")
+        reason = adm_reason(raw_reason)
+        if len(order) + len(claim) + len(reason) < 120:
+            continue        # 원문이 거의 빈 항목은 싣지 않는다
+        cat = classify_adm(name, claim, reason[:600])
+        verdict = verdict_adm(r.get("result"), order)
+        vg = vgroup_adm(verdict)
+        kp = key_point_adm(reason, claim, name)
+        ds = adm_sents(order, 600)
+        order_short = clean(re.sub(r"^\d+\.\s*", "", ds[0])) if ds else ""
+        order_short = kca_tidy(plain_party(order_short, cat), 150)
+        if not order_short:
+            order_short = kp
+        summary = summary_adm(cat, name, kp, verdict, order_short, claim, reason, raw_reason)
+        a, b = comic_of(cat, kp, reason[:1800], verdict, order[:1200], claim[:1500], name,
+                        claim[:800] + " " + reason[:800] + " " + order[:400], cid)
+        snip = clean(re.sub(r"^\d+\.\s*", "", order_short or ""))
+        if len(snip) < 24:
+            snip = kp
+        if len(snip) > SNIP_MAX:
+            snip = snip[:SNIP_MAX].rstrip(" ,·") + "…"
+        body = name + " " + kp + " " + claim[:1200] + " " + reason[:2500] + " " + order
+        tags = tag_text(body, VOCAB, VOCAB_ALL)
+        src = clean(r.get("src") or f"https://www.law.go.kr/LSW/deccInfoP.do?deccSeq={seq}")
+        court = clean(r.get("court") or r.get("org") or "국민권익위원회")
+        if "국민권익위원회" in court:
+            court = "국민권익위원회"        # 구형 재결례 머리에서 따온 이상한 기관명 보정
+        org = clean(r.get("org") or court)
+        if "국민권익위원회" in org:
+            org = "국민권익위원회"
+        fq = "이의신청서" if re.search(r"조세|세금|과세|재결세|재산세|취득세|등록세|소득세|법인세|상속세|증여세|부가가치세|지방세|관세", name) else "행정심판청구서"
+        light = {
+            "id": cid,
+            "cat": cat,
+            "catnm": CAT_NAME[cat][0],
+            "name": name,
+            "court": court,
+            "date": date,
+            "kind": "행정심판",
+            "case_no": case_no,
+            "verdict": verdict,
+            "vgroup": vg,
+            "key_point": kp,
+            "summary": summary,
+            "form_q": fq,
+            "evidence": ADM_EVIDENCE,
+            "comic_a": a,
+            "comic_b": b,
+            "src": src,
+            "tags": tags,
+            "snip": snip,
+            "o": order_short,
+            "feat": 0,
+            "adm": True,
+        }
+        fullchunk = {
+            "id": cid,
+            "adm": True,
+            "summary": summary,
+            "key_point": kp,
+            "form_q": fq,
+            "comic_a": a,
+            "comic_b": b,
+            "kind": "행정심판",
+            "verdict": verdict,
+            "court": court,
+            "org": org,
+            "date": date,
+            "case_no": case_no,
+            "name": name,
+            "src": src,
+            "order": order[:4000],
+            "claim": claim[:3000],
+            "reason": reason[:9000],
+        }
+        rich.append(fullchunk)
+        items.append(light)
+    return items, rich
+
+
+
+def main():
+    global VOCAB, VOCAB_ALL, G_CURATED, G_FEATURED
+    curated = load_curated()
+    G_FEATURED = curated.pop("__featured__", []) if isinstance(curated, dict) else []
+    G_CURATED = curated
+    VOCAB = load_vocab()
+    VOCAB_ALL = list(enumerate(VOCAB))
+    print("검색 꼬리표 사전", len(VOCAB), "개")
+    _t0 = time.time()
+    items = []
+    rich = []
+    FSS_SRC = {}
+    _t0 = time.time()
+    items = []
+    rich = []
+    FSS_SRC = {}
+    _srcs = [("prec", _src_prec), ("low", _src_low), ("detc", _src_detc),
+             ("kca", _src_kca), ("fss", _src_fss), ("adm", _src_adm)]
+    _jobs = int(os.environ.get("SEMOPAN_BUILD_JOBS", "4"))
+    print(f"  [build] 원천 {len(_srcs)}개 · 병렬 {_jobs} (VOCAB {len(VOCAB)})", flush=True)
+
+    def _collect(k, _res):
+        if k == "fss":
+            _it, _ri, _fs = _res
+            FSS_SRC.update(_fs or {})
+        else:
+            _it, _ri = _res
+        items.extend(_it)
+        rich.extend(_ri)
+        print(f"  [build] {k} {len(items)}건 {time.time() - _t0:.0f}s", flush=True)
+
+    if _jobs > 1:
+        try:
+            import multiprocessing as _mp
+            from concurrent.futures import ProcessPoolExecutor
+            with ProcessPoolExecutor(max_workers=_jobs, mp_context=_mp.get_context("fork")) as _ex:
+                _futs = [(k, _ex.submit(fn)) for k, fn in _srcs]
+                for k, _fut in _futs:
+                    _collect(k, _fut.result())
+        except Exception as _e:  # 병렬 빌드가 막히면 순차로 다시
+            print("  [build] 병렬 빌드 실패, 순차로 다시:", _e, flush=True)
+            items, rich, FSS_SRC = [], [], {}
+            for k, fn in _srcs:
+                _collect(k, fn())
+    else:
+        for k, fn in _srcs:
+            _collect(k, fn())
+
     # 중복 정리 — 기존 항목은 (사건번호+사건명) 그대로, 하급심은 (법원+사건번호) 기준
+    print(f"  [build] adm {len(items)}건 {time.time() - _t0:.0f}s", flush=True)
     seen, seen_low, out = set(), set(), []
     for it in items:
         k = (it["case_no"], it["name"])
@@ -1907,13 +2221,15 @@ def main():
 
     # ── 상세 조각: data/chunks/<id>.json (카드를 눌렀을 때만 받아 간다)
     os.makedirs(CHUNKS, exist_ok=True)
+    print(f"  [build] dedupe {len(out)}건 {time.time() - _t0:.0f}s", flush=True)
     wrote = set()
     for f in rich:
         if f["id"] not in keep:
             continue
-        json.dump(f, open(os.path.join(CHUNKS, f["id"] + ".json"), "w", encoding="utf-8"),
-                  ensure_ascii=False, separators=(",", ":"))
+        with open(os.path.join(CHUNKS, f["id"] + ".json"), "w", encoding="utf-8") as fp:
+            json.dump(f, fp, ensure_ascii=False, separators=(",", ":"))
         wrote.add(f["id"])
+    print(f"  [build] chunks {len(wrote)}건 {time.time() - _t0:.0f}s", flush=True)
     removed = 0
     for fn in os.listdir(CHUNKS):
         if fn.endswith(".json") and fn[:-5] not in keep:
@@ -1950,6 +2266,7 @@ def main():
     cc_ids = [it["id"] for it in out if it.get("cc")]
     kca_ids = [it["id"] for it in out if it.get("kca")]
     fss_ids = [it["id"] for it in out if it.get("fss")]
+    adm_ids = [it["id"] for it in out if it.get("adm")]
     low_ids = [it["id"] for it in out if it.get("low")]
     meta = {
         "v": 2,
@@ -1960,11 +2277,13 @@ def main():
         "kca": kca_ids,
         "fss_total": len(fss_ids),
         "fss": fss_ids,
+        "adm_total": len(adm_ids),
+        "adm": adm_ids,
         "low_total": len(low_ids),
         "updated": max((it["date"] for it in out), default=""),
         "built": __import__("datetime").date.today().isoformat(),
         "cats": {c: sum(1 for it in out if it["cat"] == c) for c in ORDER},
-        "source": "국가법령정보센터(law.go.kr) 공개 판례(대법원·고등법원·지방법원·행정법원·가정법원·특허법원 등) · 헌법재판소 결정례 · 한국소비자원 소비자분쟁조정위원회 결정사례(kca.go.kr) · 금융감독원 금융분쟁조정위원회 결정례·분쟁조정사례(fss.or.kr)",
+        "source": "국가법령정보센터(law.go.kr) 공개 판례(대법원·고등법원·지방법원·행정법원·가정법원·특허법원 등) · 헌법재판소 결정례 · 한국소비자원 소비자분쟁조정위원회 결정사례(kca.go.kr) · 금융감독원 금융분쟁조정위원회 결정례·분쟁조정사례(fss.or.kr) · 국민권익위원회 중앙행정심판위원회 행정심판재결례(law.go.kr)",
     }
     index = {
         "v": 2,
@@ -1974,6 +2293,7 @@ def main():
         "cc": cc_ids,
         "kca_total": len(kca_ids),
         "fss_total": len(fss_ids),
+        "adm_total": len(adm_ids),
         "low_total": len(low_ids),
         "cats": meta["cats"],
         "cols": COLS,
@@ -1990,7 +2310,7 @@ def main():
               separators=(",", ":"))
     json.dump(meta, open(os.path.join(ROOT, "data", "meta.json"), "w", encoding="utf-8"),
               ensure_ascii=False)
-    print("index rows", len(rows), "chunks", len(wrote), "removed", removed)
+    print("index rows", len(rows), "chunks", len(wrote), "removed", removed, f"{time.time() - _t0:.0f}s")
     cnt = {}
     for it in out:
         cnt[it["cat"]] = cnt.get(it["cat"], 0) + 1

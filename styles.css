@@ -26,6 +26,10 @@ img{display:block;max-width:100%}
   padding:18px 18px 10px;max-width:900px;margin:0 auto;
 }
 .brand{display:flex;align-items:center;gap:9px;font-size:21px;font-weight:800;letter-spacing:-.03em}
+.topacts{display:flex;align-items:center;gap:7px;flex:none}
+.snd-chip{display:inline-flex;align-items:center;justify-content:center;width:31px;height:31px;padding:0;flex:none;border-radius:999px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.05);color:var(--text);font-size:14px;line-height:1}
+.snd-chip:active{transform:scale(.95)}
+.snd-chip[aria-pressed="false"]{opacity:.55;border-color:rgba(255,255,255,.08)}
 .brand .mark{
   width:30px;height:30px;border-radius:9px;flex:none;
   background:linear-gradient(145deg,#f9d071,#d98f1c);
@@ -128,6 +132,7 @@ img{display:block;max-width:100%}
 .cc-tag{font-size:10.5px;font-weight:800;border-radius:6px;padding:2px 6px;color:#9bd4ff;background:rgba(81,163,255,.14);border:1px solid rgba(120,185,255,.4);letter-spacing:-.01em}
 .kca-tag{font-size:10.5px;font-weight:800;border-radius:6px;padding:2px 6px;color:#ffe2a6;background:rgba(246,189,74,.14);border:1px solid rgba(246,189,74,.45);letter-spacing:-.01em}
 .fss-tag{font-size:10.5px;font-weight:800;border-radius:6px;padding:2px 6px;color:#b7f0d8;background:rgba(52,211,153,.14);border:1px solid rgba(52,211,153,.45);letter-spacing:-.01em}
+.adm-tag{font-size:10.5px;font-weight:800;border-radius:6px;padding:2px 6px;color:#d6c8ff;background:rgba(139,120,255,.16);border:1px solid rgba(165,145,255,.46);letter-spacing:-.01em}
 .inst-tag{font-size:10.5px;font-weight:800;border-radius:6px;padding:2px 6px;letter-spacing:-.01em}
 .inst-tag.i1{color:#8ee6cf;background:rgba(48,200,160,.13);border:1px solid rgba(90,215,180,.42)}
 .inst-tag.i2{color:#d8b8ff;background:rgba(160,120,255,.15);border:1px solid rgba(180,150,255,.45)}
