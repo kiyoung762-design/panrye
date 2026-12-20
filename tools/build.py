@@ -1013,6 +1013,234 @@ def summary_detc(cat, name, court, date, kind, kp, verdict, order_short, issues,
     return [line1, line2, line3]
 
 
+# ── 한국소비자원 소비자분쟁조정위원회 결정사례 (kca_*.json) ──────────────
+# 원천: 한국소비자원 「품목별 분쟁조정결정사례」 — 사건개요·당사자주장·판단·결정사항 원문 그대로.
+# 품목 탭(cats)과 제목 키워드로 기존 분야 칩에 편입한다.
+KCA_INS = re.compile(r"보험|공제")
+KCA_MED = re.compile(r"병원|의원|치과|한의원|의료|간호|수술|임플란트|교정치료|오진|진단|처방|약물|투약|성형|피부\s*시술|라식|라섹|도수치료|물리치료|한약|진료|마취|검진|치료비|시술|주사|질병|부작용|백내장|골절|암\s*(?:진단|수술)")
+KCA_NEI = re.compile(r"층간소음|윗집|아래집|이웃|악취|담배|반려견|반려묘|공동주택\s*소음")
+KCA_HOU = re.compile(r"분양|분담금|지역주택조합|조합원|안심보장증서|재건축|재개발|입주지연")
+KCA_EST = re.compile(r"임대차|전세|월세|권리금|상가\s*임대|부동산\s*중개|중개보수|중개수수료|명도|집주인|전세자금|확정일자|오피스텔\s*중개")
+KCA_BLD = re.compile(r"시공|인테리어|하자|보수|공사|리모델링|창호|샷시|주방가구|집수리|공사대금|마루|도배|타일|방수|보일러|조명|배관|확장|지체상금|스위치|다락방|균열|창문|도장|단열|누수|결로|아파트")
+KCA_BLD2 = re.compile(r"인테리어|시공\s*하자|하자보수|재시공|공사대금|도급|리모델링|집수리")
+KCA_TRF = re.compile(r"교통사고|접촉사고|뺑소니|음주운전|운전\s*중|주차\s*중|차량\s*충돌|차에\s*치|대리운전\s*중")
+KCA_PROD = re.compile(r"청약철회|구입대금|구매대금|구입가|반품|교환\s*요구|환불|하자|미배송|배송\s*(?:지연|오류|중|비)|전자상거래|중고|상품권|이어폰|노트북|스마트폰|휴대폰|세탁|의류|가방|신발|운동화|패딩|커피|가구|침대|소파|냉장고|세탁기|에어컨|TV|컴퓨터|게임|콘텐츠|구독|어플|무선|전기매트|안마의자|정수기|청소기|식품|음료|고기|떡|과일|복숭아|호두|새우젓|케이크|건강식품|장판|가죽|시계|반지|귀금속|골드바|화장품|샴푸")
+KCA_SERV = re.compile(r"예식|웨딩|결혼|장례|상조|학습|학원|수강|어학|교육|여행|항공|숙박|호텔|리조트|헬스|필라테스|PT|골프|수영|강습|교습|분양|렌터카|리스|보험|상품권")
+KCA_PET = re.compile(r"애완견|반려견|반려묘|폐사")
+KCA_BUL = re.compile(r"^(?:[\s□ㅁ○●•▣■◇◆\-–]+|o\s+)\s*")
+KCA_START = re.compile(r"^(?:[□ㅁ○●•▣■◇◆\-–]|o\s)")
+
+
+def classify_kca(title, cats=(), synopsis="", judgment=""):
+    t = title or ""
+    tap = (cats or [""])[0]
+    body = t + " " + (synopsis or "")[:400] + " " + (judgment or "")[:400]
+    if KCA_INS.search(t) or (tap == "금융/보험" and KCA_INS.search(body[:600])):
+        return "insurance"
+    if not KCA_PET.search(t) and (tap == "보건/의료" or KCA_MED.search(t)):
+        return "medical"
+    if tap == "주거/시설" and KCA_NEI.search(t):
+        return "neighbor"
+    if KCA_HOU.search(t) and "반려" not in t and "상품권" not in t:
+        return "housing"
+    if KCA_EST.search(t) and not re.search(r"차량|렌터카|결혼|이성", t):
+        return "estate"
+    if (tap == "주거/시설" and KCA_BLD.search(t)) or KCA_BLD2.search(t):
+        return "build"
+    if KCA_TRF.search(t):
+        return "traffic"
+    if (tap in ("가전/생활용품", "의류/세탁", "정보통신", "자동차/기계류", "식품") or KCA_PROD.search(t)) and not KCA_SERV.search(t):
+        if not re.search(r"청소서비스|이사화물|이사|대행|수수료|비자", t):
+            return "resale"
+    return "civil"
+
+
+def verdict_kca(decision, judgment=""):
+    d = clean(decision or "")
+    if re.search(r"조정하지\s*(?:않|아니)|조정\s*거부|조정\s*불성립", d) and not re.search(r"조정결정|지급|배상|환급|반환|교환|교체|수리|인도|시공|이행|확인|정산", d):
+        return "조정불성립"
+    if re.search(r"(?:신청|청구)\s*(?:을|를)?\s*기각|기각\s*(?:한다|결정|함)|각하\s*(?:한다|결정|함)", d) and not re.search(r"지급|배상|환급|반환|교환|교체|수리|인도|시공|이행", d):
+        return "기각" if "기각" in d else "각하"
+    return "조정결정"
+
+
+def vgroup_kca(v):
+    v = str(v or "")
+    if "기각" in v or "불성립" in v:
+        return "기각"
+    if "각하" in v:
+        return "각하"
+    return "인용"
+
+
+def kca_text(t):
+    t = (t or "").replace("\r\n", "\n").replace("\r", "\n")
+    t = re.sub(r"[ \t]+", " ", t)
+    t = re.sub(r"\n\s*\n+", "\n", t)
+    return t.strip()
+
+
+def kca_unwrap(t):
+    """PDF에서 뽑은 글은 글자 단위로 줄이 바뀌므로, 문장 끝이 아니면 앞 줄에 이어 붙인다."""
+    lines = [ln.strip() for ln in (t or "").replace("\r", "").split("\n") if ln.strip()]
+    out = []
+    for ln in lines:
+        if out and not re.search(r"[.?!:]$", out[-1]) and not re.match(r"^(?:[①-⑩]|\d+\)|[가-하]\.\s|【)", ln):
+            joiner = "" if (re.search(r"[가-힣]$", out[-1]) and re.match(r"^[가-힣]", ln)) else " "
+            out[-1] = out[-1] + joiner + ln
+        else:
+            out.append(ln)
+    return "\n".join(out)
+
+
+def kca_sents(text, cap=2400):
+    t = kca_text(text)[:cap]
+    paras, buf = [], ""
+    for ln in t.split("\n"):
+        s = ln.strip()
+        if not s:
+            continue
+        if KCA_START.match(s):
+            if buf:
+                paras.append(buf)
+            buf = KCA_BUL.sub("", s)
+        elif len(s) <= 20 and not re.search(r"[.?!]$", s) and not buf:
+            continue        # 「가. 사실관계」「1) 손해배상책임의 발생」 같은 소제목
+        elif len(s) <= 20 and not re.search(r"[.?!]$", s) and re.match(r"^(?:[가-하]\.|\d+\)|[①-⑩]|[가-힣]+\s*$)", s):
+            if buf:
+                paras.append(buf)
+            buf = ""
+        else:
+            buf = (buf + " " + s).strip() if buf else s
+    if buf:
+        paras.append(buf)
+    out = []
+    for p in paras:
+        p = KCA_BUL.sub("", p).strip()
+        if not p:
+            continue
+        for x in re.split(r"(?<=[다요음함]\.)\s+|(?<=[?!])\s+", p):
+            x = KCA_BUL.sub("", x).strip()
+            if len(x) >= 12:
+                out.append(x)
+    return out
+
+
+KCA_BRACE = re.compile(r"\s*\{[^{}]*\}")
+KCA_ENUM = re.compile(r"^(?:[가-하]\.\s*|\d{1,2}[).]\s+)")
+KCA_REASON = re.compile(r"상당|타당|판단|인정|책임|의무|위반|해당|적법|부당|면책|제한|성립|불가|지급하여야|환급|반환|배상|해지|해제|취소|무효|효력")
+
+
+def kca_drop_braces(s):
+    s = KCA_BRACE.sub("", s or "")
+    while "{" in s:
+        i = s.find("{")
+        j = s.find(")", i)
+        k = s.find("}", i)
+        if k != -1 and (j == -1 or k < j):
+            s = s[:i] + s[k + 1:]
+        elif j != -1 and j - i <= 260:
+            s = s[:i] + s[j + 1:]
+        else:
+            m = re.search(r"[을를은는이가과와에의](?=\s|$|체결|지급|요구|하여|함|다)", s[i:i + 260])
+            if m:
+                s = s[:i] + s[i + m.start():]
+            else:
+                break
+    return s
+
+
+def kca_tidy(s, limit=110):
+    s = kca_drop_braces(s or "")
+    s = KCA_ENUM.sub("", s.strip())
+    return tidy(s, limit)
+
+
+def kca_pick_first(sents, min_len=18):
+    for x in sents:
+        x2 = kca_tidy(x, 100)
+        if len(x2) < min_len:
+            continue
+        if re.match(r"^(?:[-–•·]|[①-⑩]|※|\[)", x2):
+            continue
+        if re.search(r"(?:아래|다음)\s*(?:와|과)\s*같", x2):
+            continue
+        if len(x) < 40 and not x.rstrip().endswith((".", "다", "요", "함")):
+            continue
+        return x2
+    return ""
+
+
+def kca_pick_reason(sents, avoid="", min_len=24):
+    av = (avoid or "").replace(" ", "")[:16]
+    cands = []
+    for i, x in enumerate(sents):
+        x2 = kca_tidy(x, 110)
+        if len(x2) < min_len:
+            continue
+        if av and x2.replace(" ", "")[:16] == av:
+            continue
+        if re.match(r"^(?:[-–•·]|[①-⑩]|\[)", x2):
+            continue
+        if len(x) < 40 and not x.rstrip().endswith((".", "다", "요", "함")):
+            continue          # 「1) 손해배상책임의 발생」 같은 소제목
+        sc = 0.0
+        if KCA_REASON.search(x2):
+            sc += 3
+        if x2.rstrip().endswith(("다.", "요.", ".")):
+            sc += 1
+        elif x2.rstrip().endswith("함."):
+            sc += 0.5
+        if re.search(r"[:：]", x2[:30]):
+            sc -= 1.5
+        if re.match(r"^\d{4}\.\s*\d", x2):
+            sc -= 0.5           # 날짜로 시작하는 사실 나열 문장
+        if x.startswith(("※", "o ")) or x2.startswith("※"):
+            sc -= 1.5
+        if re.match(r"^\d+\)\s", x2):
+            x2 = re.sub(r"^\d+\)\s*", "", x2)
+        if i == 0:
+            sc += 0.5
+        cands.append((sc, -i, x2))
+    if not cands:
+        return ""
+    best = max(cands)
+    return best[2] if best[0] >= 1 else ""
+
+
+def key_point_kca(judgment, claim, decision, name):
+    for src in (judgment, claim, decision):
+        x = kca_pick_reason(kca_sents(src, 1600), min_len=22)
+        if x:
+            return x
+    return kca_tidy(name or "", 110)
+
+
+def summary_kca(cat, name, synopsis, claim, judgment, decision, verdict, court="소비자분쟁조정위원회"):
+    """분쟁조정 결정사례 3줄 요약 — ①무슨 일 ②위원회가 따진 점 ③결정 내용"""
+    line1 = kca_pick_first(kca_sents(synopsis, 1800))
+    if not line1:
+        line1 = f"{name} 사안입니다." if name else f"{CAT_NAME.get(cat, ('법률', ''))[0]} 사안입니다."
+    elif not line1.endswith((".", "?", "…")):
+        line1 = line1.rstrip(". ") + " 사안입니다."
+
+    js = kca_sents(judgment, 2000) or kca_sents(claim, 1200) or kca_sents(decision, 500)
+    line2 = kca_pick_reason(js, avoid=line1, min_len=24)
+    if not line2 and js:
+        line2 = kca_tidy(js[0], 108)
+    if line2:
+        line2 = f"소비자분쟁조정위원회는 {line2}"
+        if not line2.endswith((".", "?", "요", "다", "…")):
+            line2 += "."
+    else:
+        line2 = f"{CAT_NAME.get(cat, ('법률', ''))[0]} 사안의 쟁점입니다."
+
+    ds = kca_sents(decision, 600)
+    dshort = kca_tidy(ds[0], 110) if ds else ""
+    line3 = f"결과는 {verdict}입니다." + (f" {dshort}" if dshort else "")
+    return [line1, line2, line3]
+
+
 def load_curated():
     p = os.path.join(ROOT, "data", "curated.json")
     if os.path.exists(p):
@@ -1210,6 +1438,110 @@ def main():
         rich.append(fullchunk)
         items.append(light)
 
+    # ── 한국소비자원 소비자분쟁조정위원회 결정사례 (data/raw/kca_*.json) ──
+    for path in sorted(glob.glob(os.path.join(RAW, "kca_*.json"))):
+        if os.path.basename(path) == "kca_list.json":
+            continue
+        r = json.load(open(path, encoding="utf-8"))
+        seq = str(r.get("seq") or "")
+        if not seq:
+            continue
+        name = clean(r.get("title") or "")
+        name = re.sub(r"^\[([^\]]*)\]\s*", r"\1 ", name).strip()
+        if not name or "사례집" in name:
+            continue          # 사례집 PDF 묶음 안내 페이지는 개별 결정이 아니라 제외
+        cid = "kca" + seq
+        pdf = r.get("pdf_sections") or {}
+        if pdf:
+            synopsis = kca_text(kca_unwrap(pdf.get("사건개요") or ""))
+            claim = kca_text(kca_unwrap(pdf.get("당사자주장") or ""))
+            judgment = kca_text(kca_unwrap(pdf.get("판단") or ""))
+            decision = kca_text(kca_unwrap(pdf.get("결정사항") or ""))
+            law = ""
+        else:
+            synopsis = kca_text(r.get("synopsis") or "")
+            claim = kca_text(r.get("claim") or "")
+            judgment = kca_text(r.get("judgment") or "")
+            decision = kca_text(r.get("decision") or "")
+            law = kca_text(r.get("law") or "")
+        if len(synopsis) + len(claim) + len(judgment) + len(decision) < 80:
+            continue
+        date = str(r.get("date") or "")
+        m = re.match(r"(\d{4})[.\-/ ]?\s*(\d{1,2})[.\-/ ]?\s*(\d{1,2})", date)
+        if m:
+            date = f"{m.group(1)}-{int(m.group(2)):02d}-{int(m.group(3)):02d}"
+        cats = r.get("cats") or []
+        cat = classify_kca(name, cats, synopsis, judgment)
+        verdict = verdict_kca(decision, judgment)
+        vg = vgroup_kca(verdict)
+        kp = key_point_kca(judgment, claim, decision, name)
+        ds = kca_sents(decision, 600)
+        order_short = clean(re.sub(r"^\d+\.\s*", "", ds[0])) if ds else ""
+        order_short = kca_tidy(plain_party(order_short, cat), 150)
+        if not order_short:
+            order_short = kp
+        summary = summary_kca(cat, name, synopsis, claim, judgment, decision, verdict)
+        a, b = comic_of(cat, kp, judgment[:1800], verdict, decision[:1200], claim[:1500], name,
+                        claim[:800] + " " + judgment[:800] + " " + decision[:400], cid)
+        snip = clean(re.sub(r"^\d+\.\s*", "", order_short or ""))
+        if len(snip) < 24:
+            snip = kp
+        if len(snip) > SNIP_MAX:
+            snip = snip[:SNIP_MAX].rstrip(" ,·") + "…"
+        body = name + " " + synopsis + " " + claim + " " + judgment[:2500] + " " + decision + " " + law
+        tags = tag_text(body, VOCAB, VOCAB_ALL)
+        src = f"https://www.kca.go.kr/odr/cm/cm/boardsDtl.do?seq={seq}&brdId=00000007"
+        fq = form_q(cat, name)
+        light = {
+            "id": cid,
+            "cat": cat,
+            "catnm": CAT_NAME[cat][0],
+            "name": name,
+            "court": "소비자분쟁조정위원회",
+            "date": date,
+            "kind": "조정결정",
+            "case_no": f"사례 {r.get('row_no', '')}".strip(),
+            "verdict": verdict,
+            "vgroup": vg,
+            "key_point": kp,
+            "summary": summary,
+            "form_q": fq,
+            "evidence": EVIDENCE.get(cat, []),
+            "comic_a": a,
+            "comic_b": b,
+            "src": src,
+            "tags": tags,
+            "snip": snip,
+            "o": order_short,
+            "feat": 0,
+            "kca": True,
+        }
+        fullchunk = {
+            "id": cid,
+            "kca": True,
+            "synopsis": synopsis[:6000],
+            "claim": claim[:5000],
+            "judgment": judgment[:8000],
+            "decision": decision[:4000],
+            "law": law[:2000],
+            "summary": summary,
+            "key_point": kp,
+            "form_q": fq,
+            "comic_a": a,
+            "comic_b": b,
+            "kind": "조정결정",
+            "verdict": verdict,
+            "court": "소비자분쟁조정위원회",
+            "date": date,
+            "case_no": light["case_no"],
+            "name": name,
+            "cats": cats,
+            "pdf": bool(pdf),
+            "src": src,
+        }
+        rich.append(fullchunk)
+        items.append(light)
+
     # 중복(사건번호+사건명) 정리
     seen, out = set(), []
     for it in items:
@@ -1264,15 +1596,18 @@ def main():
     feat = [it["id"] for it in sorted([x for x in out if x["feat"]], key=lambda x: x["feat"])]
     kinds = {it["id"]: it["kind"] for it in out if it["kind"] != "판결"}
     cc_ids = [it["id"] for it in out if it.get("cc")]
+    kca_ids = [it["id"] for it in out if it.get("kca")]
     meta = {
         "v": 2,
         "total": len(out),
         "cc_total": len(cc_ids),
         "cc": cc_ids,
+        "kca_total": len(kca_ids),
+        "kca": kca_ids,
         "updated": max((it["date"] for it in out), default=""),
         "built": __import__("datetime").date.today().isoformat(),
         "cats": {c: sum(1 for it in out if it["cat"] == c) for c in ORDER},
-        "source": "국가법령정보센터(law.go.kr) 공개 판례 · 헌법재판소 결정례",
+        "source": "국가법령정보센터(law.go.kr) 공개 판례 · 헌법재판소 결정례 · 한국소비자원 소비자분쟁조정위원회 결정사례(kca.go.kr)",
     }
     index = {
         "v": 2,
@@ -1280,6 +1615,7 @@ def main():
         "total": len(out),
         "cc_total": len(cc_ids),
         "cc": cc_ids,
+        "kca_total": len(kca_ids),
         "cats": meta["cats"],
         "cols": COLS,
         "court": court_dict,

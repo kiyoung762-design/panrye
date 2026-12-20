@@ -30,7 +30,7 @@ const VGROUPS = [
   ['기각', '기각'], ['파기', '파기·환송'], ['각하', '각하']
 ];
 const VCLS = { 유죄: 'b-you', 무죄: 'b-mu', 인용: 'b-in', 기각: 'b-gi', 파기: 'b-pa', 각하: 'b-gak', 기타: 'b-etc' };
-const SRCGROUPS = [['all', '출처 전체'], ['court', '법원 판례'], ['cc', '헌재 결정례']];
+const SRCGROUPS = [['all', '출처 전체'], ['court', '법원 판례'], ['cc', '헌재 결정례'], ['kca', '소비자분쟁조정']];
 /* 헌법재판소 결정례 결론(위헌·합헌·각하·인용 등) → 색 그룹 */
 function ccGroup(v) {
   const t = String(v || '');
@@ -39,8 +39,20 @@ function ccGroup(v) {
   if (/각하/.test(t)) return '각하';
   return '기타';
 }
+/* 소비자분쟁조정 결정사례 결론(조정결정·조정불성립 등) → 색 그룹 */
+function kcaGroup(v) {
+  const t = String(v || '');
+  if (/기각|불성립/.test(t)) return '기각';
+  if (/각하/.test(t)) return '각하';
+  return '인용';
+}
+/* 출처 배지 — 헌재 결정 / 분쟁조정 */
+function srcTags(it) {
+  return (it.cc ? '<span class="cc-tag">헌재 결정</span>' : '') +
+    (it.kca ? '<span class="kca-tag">분쟁조정</span>' : '');
+}
 
-const DATA_VER = '20261220-cc1';
+const DATA_VER = '20261220-kca1';
 const CATNM = {};
 CATS.forEach(([k, n]) => { CATNM[k] = n; });
 /* 판결 이름 → 색 그룹 (도구 build.py 의 VGROUP 과 같다) */
@@ -104,7 +116,7 @@ const EV_TOPIC = [
 ];
 
 const S = { all: [], view: 'feed', cat: 'all', vg: 'all', src: 'all', q: '', page: 1, per: 24,
-            featured: [], kinds: {}, total: 0, ccCount: 0, modalId: null };
+            featured: [], kinds: {}, total: 0, ccCount: 0, kcaCount: 0, modalId: null };
 const $ = (s, r) => (r || document).querySelector(s);
 const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -131,27 +143,32 @@ function rowToItem(row, d) {
   const verdict = d.verdict[row[6]] || '기타';
   const id = row[0];
   const cc = CCSET.has(id);
+  const kca = String(id).indexOf('kca') === 0;
   const detcSeq = cc ? String(id).replace(/^d/, '') : '';
+  const kcaSeq = kca ? String(id).slice(3) : '';
   return {
     id: id,
     cat: row[1],
     catnm: CATNM[row[1]] || '기타',
     name: row[2],
-    court: d.court[row[3]] || (cc ? '헌법재판소' : '법원'),
+    court: d.court[row[3]] || (kca ? '소비자분쟁조정위원회' : (cc ? '헌법재판소' : '법원')),
     date: row[4],
     case_no: row[5],
     verdict: verdict,
-    vgroup: cc ? ccGroup(verdict) : (VGROUP_OF[verdict] || '기타'),
+    vgroup: kca ? kcaGroup(verdict) : (cc ? ccGroup(verdict) : (VGROUP_OF[verdict] || '기타')),
     form_q: d.form[row[7]] || '고소장',
     snip: row[8] || '',
     /* 검색 꼬리표는 번호로만 저장돼 있다 → 여기서 낱말로 편다 */
     kw: String(row[9] || '').split(' ').filter(Boolean).map(i => TAGDICT[+i] || '').join(' '),
-    kind: (d.kinds && d.kinds[id]) || (cc ? '결정' : '판결'),
+    kind: (d.kinds && d.kinds[id]) || (cc ? '결정' : (kca ? '조정결정' : '판결')),
     cc: cc,
-    source: cc ? '헌법재판소' : '법원',
-    src: cc
-      ? 'https://www.law.go.kr/LSW/detcInfoP.do?detcSeq=' + detcSeq
-      : 'https://www.law.go.kr/LSW/precInfoP.do?precSeq=' + id + '&viewCls=precInfoP'
+    kca: kca,
+    source: kca ? '한국소비자원 소비자분쟁조정위원회' : (cc ? '헌법재판소' : '법원'),
+    src: kca
+      ? 'https://www.kca.go.kr/odr/cm/cm/boardsDtl.do?seq=' + kcaSeq + '&brdId=00000007'
+      : (cc
+        ? 'https://www.law.go.kr/LSW/detcInfoP.do?detcSeq=' + detcSeq
+        : 'https://www.law.go.kr/LSW/precInfoP.do?precSeq=' + id + '&viewCls=precInfoP')
   };
 }
 
@@ -164,6 +181,7 @@ async function load() {
   S.kinds = d.kinds || {};
   S.total = d.total || S.all.length;
   S.ccCount = (d.cc || []).length;
+  S.kcaCount = d.kca_total || S.all.filter(x => x.kca).length;
   window.SEMOTOTAL = S.total;
   try { window.dispatchEvent(new CustomEvent('semototal', { detail: S.total })); } catch (e) {}
   S.featured = pickFeatured(d.feat || []);
@@ -190,7 +208,7 @@ async function renderMeta() {
   await ensureSit();
   const el = $('#sitMeta');
   const n = SIT.types.length, m = SIT.mods.length, c = n * m;
-  if (el) el.textContent = `실제 판례·헌재결정 ${S.all.length.toLocaleString()}건에서 근거를 찾아 · 내 상황에 딱 맞는 변론을 정리합니다`;
+  if (el) el.textContent = `실제 판례·헌재결정·분쟁조정 ${S.all.length.toLocaleString()}건에서 근거를 찾아 · 내 상황에 딱 맞는 변론을 정리합니다`;
 }
 
 function pickFeatured(order) {
@@ -232,14 +250,14 @@ function matchQ(it, q) {
   if (!q) return true;
   const tk = tokens(q);
   if (!tk.length) return true;
-  const hay = (it.name + ' ' + it.case_no + ' ' + it.snip + ' ' + it.kw + ' ' + it.catnm + ' ' + it.court + (it.cc ? ' 헌재 헌법재판소 헌재결정 헌법재판소 결정례' : '')).toLowerCase();
+  const hay = (it.name + ' ' + it.case_no + ' ' + it.snip + ' ' + it.kw + ' ' + it.catnm + ' ' + it.court + (it.cc ? ' 헌재 헌법재판소 헌재결정 헌법재판소 결정례' : '') + (it.kca ? ' 소비자분쟁조정 소비자원 한국소비자원 분쟁조정 결정사례 조정결정' : '')).toLowerCase();
   return tk.every(t => hitToken(hay, t));
 }
 function filtered() {
   return S.all.filter(it =>
     (S.cat === 'all' || it.cat === S.cat) &&
     (S.vg === 'all' || it.vgroup === S.vg) &&
-    (S.src === 'all' || (S.src === 'cc' ? !!it.cc : !it.cc)) &&
+    (S.src === 'all' || (S.src === 'cc' ? !!it.cc : (S.src === 'kca' ? !!it.kca : (!it.cc && !it.kca)))) &&
     matchQ(it, S.q));
 }
 
@@ -264,7 +282,7 @@ function cardHTML(it) {
     <div class="head">
       <img class="thumb" src="${sceneOf(it)}" alt="" loading="lazy" decoding="async">
       <div class="hcol">
-        <div class="rowtop"><span class="cat">${esc(it.catnm)}</span>${it.cc ? '<span class="cc-tag">헌재 결정</span>' : ''}${badge(it)}</div>
+        <div class="rowtop"><span class="cat">${esc(it.catnm)}</span>${srcTags(it)}${badge(it)}</div>
         <h3>${esc(it.name)}</h3>
         <p class="meta">${esc(it.court)} · ${fmtDate(it.date)} · ${esc(it.case_no)}</p>
       </div>
@@ -277,7 +295,7 @@ function renderFeed() {
   const items = filtered();
   const list = $('#list');
   const shown = items.slice(0, S.page * S.per);
-  $('#count').innerHTML = `<b>${items.length.toLocaleString()}</b> 건 · 국가법령정보센터(law.go.kr) 공개 판례·헌재결정례 원문 기준`;
+  $('#count').innerHTML = `<b>${items.length.toLocaleString()}</b> 건 · 국가법령정보센터(law.go.kr) 공개 판례·헌재결정례 · 한국소비자원 분쟁조정 결정사례 원문 기준`;
   list.innerHTML = shown.length
     ? shown.map(cardHTML).join('')
     : `<div class="empty"><b>해당하는 판례가 없습니다</b>검색어나 필터를 바꿔 보세요.</div>`;
@@ -370,8 +388,8 @@ function lockCardHTML(reason, opts) {
     ? '3일 맛보기가 종료됐어요 · 검색과 만화·3줄 요약 미리보기는 계속 무료'
     : `오늘 무료 열람 ${st.used}/${st.limit}건을 모두 사용했어요 · 내일 0시에 ${st.limit}건 다시 충전`;
   const items = opts.chat
-    ? ['🗣️ 대화형 변론 도우미 심층 결과 — 변론 포인트 · 상대방 반박 · 증거·서식', '⚖️ 상세 법리 쟁점과 판결문 전문']
-    : ['📄 판결문 전문 — 판결요지 · 판시사항 · 주문', '⚖️ 상세 법리 쟁점', '🗣️ 대화형 변론 도우미 심층 결과'];
+    ? ['🗣️ 대화형 변론 도우미 심층 결과 — 변론 포인트 · 상대방 반박 · 증거·서식', '⚖️ 상세 법리 쟁점과 판례·결정 원문']
+    : ['📄 판례·결정 원문 — 판결요지 · 결정요지 · 분쟁조정 결정사항', '⚖️ 상세 법리 쟁점', '🗣️ 대화형 변론 도우미 심층 결과'];
   const r = esc(reason || 'info');
   return `<div class="teaserlock${opts.chat ? ' inchat' : ''}"${opts.id ? ` id="${opts.id}"` : ''} data-pro-open="${r}">
     <p class="tl-main">🔒 PRO 맛보기 끝 — 월 2,500원으로 <b>${esc(tot)} 전문</b> + <b>변론 도우미 무제한</b></p>
@@ -510,6 +528,22 @@ function rawHTML(d) {
     if (!text) return '';
     return `<div class="rsec"><b class="rl">【${label}】</b><p class="rp">${hlMark(text, spans)}</p></div>`;
   };
+  if (d.kca) {
+    /* 소비자분쟁조정위원회 결정사례 — 사건개요 · 당사자주장 · 판단 · 결정사항 · 관련법률(원문) */
+    const jud = String(d.judgment || '');
+    const dec = String(d.decision || '');
+    const spJ = jud ? hlPick(jud, 2, 12, jud.length > 500 ? 0.3 : 0) : [];
+    const spD = dec ? hlPick(dec, 1, 12, 0) : [];
+    const see = (label, text, spans) => {
+      if (!text) return '';
+      return `<div class="rsec"><b class="rl">【${label}】</b><p class="rp">${hlMark(text, spans)}</p></div>`;
+    };
+    return see('사건개요', d.synopsis || '', []) +
+      see('당사자주장', d.claim || '', []) +
+      see('판단', jud, spJ) +
+      see('결정사항', dec, spD) +
+      (d.law ? see('관련법률', d.law, []) : '');
+  }
   if (d.cc) {
     /* 헌법재판소 결정례 — 판시사항 · 결정요지 · 주문 · 이유(원문) */
     const hold = String(d.holding || '');
@@ -546,12 +580,12 @@ async function openModal(id) {
   const st = proTeaserState();
   const quotaChip = (!locked && gate.reason === 'teaser' && st.enabled)
     ? `<span class="quota-chip">🎁 무료 열람 ${st.used}/${st.limit}건 사용 · 오늘 ${st.remaining}건 남음</span>` : '';
-  const rawHead = it.cc ? '📄 실제 결정문 원문' : '📄 실제 판결요지';
+  const rawHead = it.kca ? '📄 실제 조정결정 원문' : (it.cc ? '📄 실제 결정문 원문' : '📄 실제 판결요지');
   const detailHTML = locked
     ? lockCardHTML(gate.reason, { id: 'teaserLock' })
     : `<div class="blk"><h3>⚖️ 핵심 쟁점</h3><p class="kp" id="kpBox">불러오는 중…</p></div>
 
-      <div class="blk"><h3>${rawHead} <em>국가법령정보센터 원문</em></h3>
+      <div class="blk"><h3>${rawHead} <em>${it.kca ? '한국소비자원 원문' : '국가법령정보센터 원문'}</em></h3>
         <p class="rawhint">✍️ <b>금색 굵은 글씨</b>가 이 사건의 핵심 판단 부분입니다</p>
         <div class="raw" id="rawBox">불러오는 중…</div>
       </div>
@@ -564,7 +598,7 @@ async function openModal(id) {
     <button class="x" data-close>✕</button>
     <div class="pad">
       <div class="mhead">
-        <div class="rowtop"><span class="cat">${esc(it.catnm)}</span>${it.cc ? '<span class="cc-tag">헌재 결정</span>' : ''}${badge(it)}</div>
+        <div class="rowtop"><span class="cat">${esc(it.catnm)}</span>${srcTags(it)}${badge(it)}</div>
         <h2>${esc(it.name)}</h2>
         <p class="meta"><b>${esc(it.court)}</b> ${fmtDate(it.date)} ${esc(it.kind)} · ${esc(it.case_no)}</p>
         ${quotaChip}
@@ -574,11 +608,11 @@ async function openModal(id) {
         <img src="${sceneOf(it)}" alt="판례 상황 만화">
         <div class="bub a" id="bubA"></div>
         <div class="bub b" id="bubB"></div>
-        <div class="badge-comic">🎨 만화로 보는 ${it.cc ? '결정례' : '판례'}</div>
+        <div class="badge-comic">🎨 만화로 보는 ${it.kca ? '결정사례' : (it.cc ? '결정례' : '판례')}</div>
       </div>
 
       <div class="bigv">
-        <div><div class="k">${it.cc ? '헌법재판소의 결정' : '법원의 결론'}</div><div class="v">${esc(it.verdict)}</div></div>
+        <div><div class="k">${it.kca ? '소비자분쟁조정위원회의 결정' : (it.cc ? '헌법재판소의 결정' : '법원의 결론')}</div><div class="v">${esc(it.verdict)}</div></div>
         <div class="o" id="orderBox">${esc(it.snip)}</div>
       </div>
 
@@ -589,9 +623,9 @@ async function openModal(id) {
       ${detailHTML}
 
       <div class="srcbox" data-case-no="${esc(it.case_no)}">
-        <div class="srcl"><span aria-hidden="true">🏛️</span><b>출처</b> 법제처 국가법령정보센터(law.go.kr) ${it.cc ? '헌법재판소 결정례' : '대법원·각급 법원 공개 판례 · 헌법재판소 결정례'}</div>
-        <p class="srcp">사건번호 <b>${esc(it.case_no)}</b> 기준 원문 확인 가능</p>
-        <a class="btn ghost" href="${esc(it.src)}" target="_blank" rel="noopener">🔗 국가법령정보센터에서 ${it.cc ? '결정례' : '판례'} 원문 보기</a>
+        <div class="srcl"><span aria-hidden="true">🏛️</span><b>출처</b> ${it.kca ? '한국소비자원 소비자분쟁조정위원회 결정사례 (kca.go.kr · 품목별 분쟁조정결정사례)' : (it.cc ? '법제처 국가법령정보센터(law.go.kr) 헌법재판소 결정례' : '법제처 국가법령정보센터(law.go.kr) 대법원·각급 법원 공개 판례 · 헌법재판소 결정례')}</div>
+        <p class="srcp">${it.kca ? `결정사례 <b>${esc(it.case_no)}</b> · 한국소비자원 소비자분쟁조정위원회 공개 결정문` : `사건번호 <b>${esc(it.case_no)}</b> 기준 원문 확인 가능`}${it.kca ? ' · 한국소비자원 누리집 저작권정책에 따라 출처를 표시합니다' : ''}</p>
+        <a class="btn ghost" href="${esc(it.src)}" target="_blank" rel="noopener">🔗 ${it.kca ? '한국소비자원에서 결정사례 원문 보기' : `국가법령정보센터에서 ${it.cc ? '결정례' : '판례'} 원문 보기`}</a>
       </div>
 
       <p class="note">요약·해설은 참고용입니다. 개별 사안의 최종 판단은 변호사 상담을 권합니다.</p>
@@ -1010,7 +1044,7 @@ async function ask(text) {
     const tkp = (full && full.key_point) || (top && top.snip) || '';
     if (tkp) points.push(`이 사건의 핵심 쟁점 — ${tkp}`);
   }
-  if (top) points.push(`법원이 내린 결론 — ${top.verdict}${(full && full.key_point) ? ` (쟁점: ${full.key_point})` : ''}`);
+  if (top) points.push(`${top.kca ? '소비자분쟁조정위원회 결정' : (top.cc ? '헌법재판소 결정' : '법원이 내린 결론')} — ${top.verdict}${(full && full.key_point) ? ` (쟁점: ${full.key_point})` : ''}`);
   pushMsg(`<h4>① 법정 변론 포인트</h4>
     ${mods.length ? `<p class="modline">🔎 함께 살핀 쟁점: ${mods.map(m => `<b>${esc(m.t)}</b>`).join(' · ')}</p>` : ''}
     <ul>${uniqList(points, 6).map(x => `<li>${esc(x)}</li>`).join('')}</ul>`);
@@ -1046,7 +1080,7 @@ async function ask(text) {
     ${missLine}
     <p style="margin-top:8px">증거는 <b>시간순</b>으로 정리하고, 원본은 보관하면서 사본을 제출하세요.</p>
     <a class="btn gold" style="margin-top:10px" href="${DOCUHUB + encodeURIComponent(formQ)}" target="_blank" rel="noopener">📝 서식왕에서 「${esc(formQ)}」 찾기</a>
-    ${top ? `<button class="btn ghost" style="margin-top:8px" data-id="${top.id}">📄 「${esc(top.case_no)}」 판례 원문·만화로 보기</button>` : ''}
+    ${top ? `<button class="btn ghost" style="margin-top:8px" data-id="${top.id}">📄 「${esc(top.case_no)}」 ${top.kca ? '결정사례' : (top.cc ? '헌재 결정' : '판례')} 원문·만화로 보기</button>` : ''}
     <p class="note" style="margin-top:10px">참고용 정리입니다. 구체적 소송은 변호사 상담이 필요합니다.</p>`);
   scrollChat();
 }

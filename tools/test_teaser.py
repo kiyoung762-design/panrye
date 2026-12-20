@@ -261,7 +261,7 @@ finally:
 print(json.dumps(R, ensure_ascii=False, indent=1))
 A, B, C = R["A_fresh"], R["B_expired"], R["C_chat"]
 ok = (
-    "국가법령정보집 판례 5만건" in A["splash_badge"]
+    "판례·헌재·분쟁조정" in A["splash_badge"] and f"{meta['total']:,}건" in A["splash_badge"]
     and A["bar_0"] == "🎁 3일 맛보기 중 (오늘 무료 열람 0/2건 · PRO 구독 시 무제한)"
     and A["visitors_slot"] == 1
     and A["read1_raw_len"] > 80 and A["read1_kp_len"] > 0 and A["read1_has_lock"] == 0 and A["read1_form_btn"] == 1
