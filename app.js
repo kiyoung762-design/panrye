@@ -1285,7 +1285,7 @@ async function initTodayVisitors() {
    · 헤더의 🔊/🔇 토글이 OFF(localStorage semopan_sound='0')면 재생하지 않는다.
    · 표지를 탭해서 닫으면 제스처 안에서 바로 재생, 5초 자동 닫힘 때 브라우저가 자동재생을 막으면
      (NotAllowedError) 조용히 삼키고 직후 첫 터치·클릭·키 입력에서 1회 자연스럽게 재생한다(콘솔 오류 0). */
-const INTRO_SRC = 'assets/audio/intro_ko.mp3?v=1';
+const INTRO_SRC = 'assets/audio/intro_ko.mp3?v=2';
 const SOUND_KEY = 'semopan_sound';
 let introAudio = null, introPlayed = false, introFallbackArmed = false, introFallbackHandler = null;
 function soundOn() {

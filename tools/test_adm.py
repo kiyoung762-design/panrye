@@ -229,7 +229,7 @@ try:
             return {topW: t.width, vw: innerWidth, soundR: b.right, proR: p.right, sw: document.documentElement.scrollWidth}; }""")
 
         # 오프닝 음성 파일 직접 확인
-        mp3_url = BASE + "assets/audio/intro_ko.mp3?v=1"
+        mp3_url = BASE + "assets/audio/intro_ko.mp3?v=2"
         R["mp3_probe"] = pg.evaluate("""async (u) => {
             const r = await fetch(u, { cache: 'no-store' });
             const b = await r.blob();
@@ -335,9 +335,9 @@ ok = (
     and R["sound_pressed_after_off"] == "false" and R["sound_icon_after_off"] == "🔇" and R["sound_ls_after_off"] == "0"
     and R["sound_pressed_after_on"] == "true" and R["sound_ls_after_on"] == "1"
     and R["header_box"]["proR"] <= R["header_box"]["vw"] and R["header_box"]["sw"] <= R["header_box"]["vw"] + 1
-    and R["mp3_probe"]["status"] == 200 and R["mp3_probe"]["bytes"] == R["mp3_local_bytes"] == 26792
+    and R["mp3_probe"]["status"] == 200 and R["mp3_probe"]["bytes"] == R["mp3_local_bytes"] == 46018
     and ("audio/mpeg" in R["mp3_probe"]["type"] or "audio/mp3" in R["mp3_probe"]["type"])
-    and 1.3 <= R["mp3_probe"]["dur"] <= 2.6
+    and 2.4 <= R["mp3_probe"]["dur"] <= 3.0
     and not R["console_errors"] and not R["request_failed"] and not R["bad_http"]
     and R["off_sound_pressed"] == "false" and R["off_icon"] == "🔇" and R["off_plays"] == 0
     and R["off_toggle_on_ls"] == "1" and not R["console_errors_off"]
