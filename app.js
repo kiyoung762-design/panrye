@@ -229,6 +229,20 @@ async function load() {
   renderRail();
   renderMeta();
   renderTeaserUI();
+  /* ?q=검색어 링크로 들어오면 검색창에 채우고 바로 검색한다 (범죄의 유형 등 다른 앱 연계) */
+  try {
+    const q0 = String(new URLSearchParams(location.search).get('q') || '').trim();
+    if (q0) {
+      const si0 = $('#q');
+      if (si0) {
+        si0.value = q0;
+        S.q = q0;
+        S.page = 1;
+        const qc = $('#qClear'); if (qc) qc.classList.add('on');
+        renderFeed();
+      }
+    }
+  } catch (e) {}
 }
 
 /* 상세 조각 한 건 — 한 번 받으면 메모리에 남긴다 */
