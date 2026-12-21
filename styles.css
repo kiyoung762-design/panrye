@@ -304,6 +304,8 @@ img{display:block;max-width:100%}
 .appfoot .fnote{color:#8b9cb6}
 .appfoot .fwarn{color:#93a4c0}
 .appfoot .fmeta{margin:9px 0 0;font-size:10.5px;color:#5c6c85;letter-spacing:.02em}
+.appfoot .fmeta .fpriv{color:#93a4c0;font-weight:700;text-decoration:underline;text-underline-offset:2px}
+.appfoot .fmeta .fpriv:active{color:var(--gold)}
 
 /* 변론 도우미 — 상황 카드·쟁점 표시 */
 .sitmeta{margin-top:8px;font-size:12.5px;line-height:1.55;color:#8fa3c2}
