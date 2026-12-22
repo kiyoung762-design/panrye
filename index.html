@@ -12,7 +12,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="assets/icons/icon-192.png">
 <link rel="apple-touch-icon" href="assets/icons/icon-192.png">
-<link rel="stylesheet" href="styles.css?v=29">
+<link rel="stylesheet" href="styles.css?v=30">
 <script>/* 오프닝 화면을 이미 본 세션이면 깜빡임 없이 건너뛴다 */try{var _seen=sessionStorage.getItem('semopan_opening_v3')==='1';var _force=/(^|[?&])opening=1/.test(location.search);if(_seen&&!_force)document.documentElement.className+=' splash-skip';}catch(e){}</script>
 </head>
 <body>
@@ -173,7 +173,7 @@
     <div class="intro" style="margin-top:24px">
       <h2>⚖️ 내 사건, 세모판이 변론을 준비합니다</h2>
       <p>상황을 한 줄 적어 주시면 실제 1·2·3심 판례·헌재결정·분쟁조정 결정사례·행정심판재결례·법령해석례를 근거로 변론 포인트·상대방 반박·증거 목록까지 정리해 드립니다.</p>
-      <button class="btn gold" id="openChat" style="margin-top:11px">변론 도우미 시작하기</button>
+      <button class="btn gold" id="openChat" style="margin-top:11px">변론 도우미 시작하기 <span class="prob">🔒 PRO 전용</span></button>
     </div>
   </div>
 </div>
@@ -183,7 +183,7 @@
   <div class="chatwrap">
     <div id="chatLock" class="chatlock" hidden></div>
     <div class="intro">
-      <h2>⚖️ 내 사건 변론 도우미</h2>
+      <h2>⚖️ 내 사건 변론 도우미 <span class="prob">🔒 PRO 전용</span></h2>
       <p>사건 상황을 적어 주세요. 세모판이 실제 1·2·3심 판례·헌재결정·분쟁조정 결정사례·행정심판재결례·법령해석례를 찾아 <b>유리한 주장 · 상대방 반박 · 증거 · 서식</b> 순서로 변론을 정리합니다.</p>
       <p class="sitmeta" id="sitMeta">상황별 변론 템플릿을 불러오는 중…</p>
     </div>
@@ -241,7 +241,7 @@
 </nav>
 
 <div class="modal" id="modal"></div>
-<script src="app.js?v=41"></script>
-<script src="pro.js?v=6"></script>
+<script src="app.js?v=42"></script>
+<script src="pro.js?v=7"></script>
 </body>
 </html>

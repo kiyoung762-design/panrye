@@ -19,6 +19,9 @@ import sys
 import time
 from playwright.sync_api import sync_playwright
 
+# 2026-12-22 정책 개편: 판례 원문 전문·변론 도우미는 PRO 전용 — 데이터/엔진 검수에서는 게이트를 끄고 본다
+GATE_OFF = "() => { try { window.SEMOPRO.CONFIG.TEASER_ENABLED = false; window.SEMOPRO.CONFIG.PAYWALL_ENABLED = false; if (window.refreshTeaserUI) window.refreshTeaserUI(); } catch (e) {} }"
+
 PORT = 8768
 SHOT = "/workspace/downloads"
 PREFIX = sys.argv[2] if len(sys.argv) > 2 else "semopan-seoul"
@@ -111,6 +114,7 @@ try:
         pg.click("#splash")
         pg.wait_for_function("!document.querySelector('#splash')", timeout=5000)
         pg.wait_for_selector("#list .card", timeout=30000)
+        pg.evaluate(GATE_OFF)
         R["load_ms_first_card"] = int((time.time() - t0) * 1000)
 
         # ── 2. 홈 · 출처/심급 필터 ───────────────────────────────────
@@ -259,6 +263,7 @@ try:
         pg.evaluate("() => { try { localStorage.removeItem('semopan_teaser_v1'); localStorage.removeItem('semopan_teaser_day_v1'); } catch (e) {} }")
         pg.reload(wait_until="domcontentloaded")
         pg.wait_for_selector("#list .card", timeout=30000)
+        pg.evaluate(GATE_OFF)
         pg.wait_for_timeout(200)
 
         # ── 5. 변론 도우미 ──────────────────────────────────────────

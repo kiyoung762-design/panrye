@@ -1,19 +1,20 @@
 /* ============================================================================
- * 세모판 구독·결제 + 3일 맛보기(Teaser) → PRO 구독 유도 퍼널
+ * 세모판 구독·결제 + 만화 3일 무료 체험 → PRO 구독 유도 퍼널
  * ----------------------------------------------------------------------------
- * 2026-12-19 개편: 「3일 완전 무료」 대신 「3일 맛보기 → PRO 구독 유도」.
- *   · 첫 방문부터 3일(TEASER_DAYS): 검색·목록은 전체(판례·헌재결정·분쟁조정) 무료.
- *     하루 TEASER_DAILY_LIMIT(2)건까지 판례 전문(판결요지·핵심 쟁점) 또는
- *     변론 도우미 결과를 무료로 열람한다.
- *   · 한도를 다 쓰거나 3일이 지나면 잠금 상태 — 만화 + 3줄 요약 미리보기만 보이고,
- *     판결문 전문·상세 법리 쟁점·변론 도우미 심층 결과는 잠금 카드 뒤에 둔다.
- *     잠금 카드/전문 열기를 누르면 이 파일의 구독 안내 모달(월 2,500원 / 연 25,000원)이 뜬다.
+ * 2026-12-22 개편 (사용자 지시: "만화컷만 3일무료 가자. 변론은 유료"):
+ *   · 첫 방문부터 3일(72시간, TEASER_DAYS): 만화 컷(공용 만화 4컷 + 양쪽 다툼 말풍선)
+ *     + 쉬운 3줄 요약 + 목록/검색/필터를 건수 제한 없이 무제한 무료로 열람한다.
+ *   · 판례 원문 전문(판결요지·판시사항·이유·주문·핵심 쟁점·서식)과
+ *     내 사건 변론 도우미(변론 포인트·상대방 예상 반박·증거·서식)는
+ *     체험 중에도 PRO 유료 전용이다 (🔒 PRO 전용 / 🔒 PRO로 전문 보기).
+ *   · 72시간이 지나면 「PRO 맛보기 종료」 — 만화·3줄 요약도 잠금 카드 뒤로 들어가고,
+ *     구독 안내 모달(월 2,500원 / 연 25,000원)로 자연스럽게 유도한다.
  *   · 결제는 아직 열지 않는다 — TOSS_CLIENT_KEY 가 비어 있으면
  *     "정식 결제 오픈 준비 중입니다 (결제 심사 완료 후 바로 이용 가능)" 만 보여 준다.
  *   · 키를 꽂으면 beginPayment() 가 토스페이먼츠 SDK 로 넘어간다(아래 3단계 주석).
  *
  * ▣ 앱 파일에서 부탁하는 일
- *   1) 진입점: 헤더의 PRO 버튼/맛보기 표시줄 → SEMOPRO.openPlans()
+ *   1) 진입점: 헤더의 PRO 버튼/체험 표시줄 → SEMOPRO.openPlans()
  *   2) 잠금 판단: SEMOPRO.teaserRead(id) · SEMOPRO.teaserChat() · SEMOPRO.teaserState()
  *   3) 막고 싶은 요소에 data-pro-gate 속성을 붙이면 잠금 상태에서 클릭 시 구독 안내가 뜬다.
  * ==========================================================================*/
@@ -36,12 +37,11 @@
     TRIAL_HOURS: 0,               // 옛 '3일 완전 무료 체험' — 비활성(0). 이제 3일 맛보기(TEASER_*)로 대신한다.
     BILLING_CYCLE_DAYS: 30,
 
-    // 3일 맛보기 → PRO 구독 유도 퍼널 (2026-12-19)
+    // 만화 3일 무료 체험 → PRO 구독 유도 퍼널 (2026-12-22)
     TEASER_ENABLED: true,
-    TEASER_DAYS: 3,               // 첫 방문부터 3일
-    TEASER_DAILY_LIMIT: 2,        // 하루 무료 열람 2건 (판례 전문 열기 또는 변론 도우미 질문 1건 = 1건)
+    TEASER_DAYS: 3,               // 첫 방문부터 3일(72시간) — 만화 컷·양쪽 말풍선·3줄 요약 무제한 무료
 
-    // 열람 게이트 — 잠금 상태(3일 종료 또는 오늘 한도 소진)에서 전문/변론 도우미를 막는다.
+    // 열람 게이트 — 체험 중에도 PRO 유료 전용인 요소(판례 원문 전문·변론 도우미)를 막는다.
     PAYWALL_ENABLED: true,
     TEST_MODE: false              // PG 계약 전에는 테스트 문구도 쓰지 않는다
   };
@@ -84,23 +84,16 @@
   function keyReady() { return !!(CONFIG.TOSS_CLIENT_KEY && CONFIG.TOSS_CLIENT_KEY.length > 10); }
 
   /* ════════════════════════════════════════════════════════════════════
-   * ▣ 3일 맛보기 상태 — 첫 방문 시각 + 오늘 사용량 (localStorage)
-   *   · 검색·목록·만화·3줄 요약 미리보기는 기간과 무관하게 계속 무료
-   *   · 하루 2건은 판례 전문 열기 또는 변론 도우미 질문에 쓴다
-   *   · 날짜가 바뀌면(KST 자정) 사용량은 자동으로 0/2 로 돌아온다
+   * ▣ 만화 3일 무료 체험 상태 — 첫 방문 시각 (localStorage.semopan_teaser_v1)
+   *   · 첫 방문부터 72시간: 만화 컷·양쪽 다툼 말풍선·3줄 요약·목록·검색·필터 무제한 무료
+   *     (건수 제한 없음 — 예전 일일 열람 한도는 폐지)
+   *   · 판례 원문 전문·변론 도우미는 체험 중에도 PRO 유료 전용 (proLocked)
+   *   · 72시간이 지나면 PRO 맛보기 종료 — 만화·3줄 요약도 잠금(comicLocked)
    * ════════════════════════════════════════════════════════════════════ */
   var TKEY = "semopan_teaser_v1";      // { start: 첫 방문 시각(ms) }
-  var DKEY = "semopan_teaser_day_v1";  // { day: 'YYYY-MM-DD'(KST), used: n, ids: [...] }
-  var teaser = { loaded: false, startAt: 0, dayKey: "", used: 0, ids: [] };
+  var DKEY = "semopan_teaser_day_v1";  // 옛 일일 한도 저장소 — 지금은 쓰지 않고 지운다
+  var teaser = { loaded: false, startAt: 0 };
 
-  function kstKey(ts) {
-    try {
-      return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Seoul", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(ts));
-    } catch (e) {
-      var d = new Date(ts);
-      return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
-    }
-  }
   function readStore(key) {
     try { var s = localStorage.getItem(key); return s ? JSON.parse(s) : null; } catch (e) { return null; }
   }
@@ -116,73 +109,45 @@
       writeStore(TKEY, t);
     }
     teaser.startAt = t.start;
-    var k = kstKey(now());
-    var d = readStore(DKEY);
-    if (!d || d.day !== k) { d = { day: k, used: 0, ids: [] }; writeStore(DKEY, d); }
-    teaser.dayKey = k;
-    teaser.used = Math.max(0, +d.used || 0);
-    teaser.ids = Array.isArray(d.ids) ? d.ids.map(String) : [];
-  }
-  function teaserRollDay() {
-    var k = kstKey(now());
-    if (teaser.dayKey !== k) {
-      teaser.dayKey = k; teaser.used = 0; teaser.ids = [];
-      writeStore(DKEY, { day: k, used: 0, ids: [] });
-    }
-  }
-  function teaserSave() {
-    writeStore(DKEY, { day: teaser.dayKey, used: teaser.used, ids: teaser.ids });
+    try { localStorage.removeItem(DKEY); } catch (e) {}
   }
   function isSubscribed() { return !!(doc && doc.status === "active"); }
-  function nextKstMidnight() {
-    var d = new Date(now());
-    // KST 자정 = 그 전날 UTC 15:00
-    return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + 1, 15, 0, 0);
-  }
   function teaserState() {
-    teaserLoad(); teaserRollDay();
-    var limit = CONFIG.TEASER_DAILY_LIMIT;
+    teaserLoad();
+    var enabled = CONFIG.TEASER_ENABLED;
     var endAt = teaser.startAt + CONFIG.TEASER_DAYS * 86400000;
     var leftMs = endAt - now();
-    var active = CONFIG.TEASER_ENABLED && leftMs > 0;
-    var expired = CONFIG.TEASER_ENABLED && leftMs <= 0;
+    var active = enabled && leftMs > 0;
+    var expired = enabled && leftMs <= 0;
     var sub = isSubscribed();
-    var used = Math.min(teaser.used, limit);
-    var remaining = active ? Math.max(0, limit - used) : 0;
     var dayNum = Math.min(CONFIG.TEASER_DAYS, Math.max(1, Math.floor((now() - teaser.startAt) / 86400000) + 1));
     return {
-      enabled: CONFIG.TEASER_ENABLED, sub: sub, active: active, expired: expired,
+      enabled: enabled, sub: sub, active: active, expired: expired,
       dayNum: dayNum, daysLeft: active ? Math.max(1, Math.ceil(leftMs / 86400000)) : 0, totalDays: CONFIG.TEASER_DAYS,
-      used: used, limit: limit, remaining: sub ? limit : remaining,
-      locked: !sub && (!active || remaining <= 0),
-      startAt: teaser.startAt, endAt: endAt, dayKey: teaser.dayKey, resetAt: nextKstMidnight()
+      startAt: teaser.startAt, endAt: endAt, leftMs: Math.max(0, leftMs),
+      /* 만화 컷·양쪽 말풍선·3줄 요약: 체험 3일 동안 무제한 무료, 종료 뒤에는 PRO 전용 */
+      comicFree: sub || !enabled || active,
+      comicLocked: !sub && expired,
+      /* 판례 원문 전문·변론 도우미: 체험 중에도 PRO 유료 전용 */
+      proLocked: enabled && !sub,
+      locked: !sub && expired
     };
   }
-  function teaserHas(id) {
-    teaserLoad(); teaserRollDay();
-    return teaser.ids.indexOf(String(id)) >= 0;
-  }
-  /* 판례 상세 열기 — 오늘 한도가 남아 있으면 1건 차감하고 전문 공개 */
+  /* 판례 상세 열기 — { full: 원문 전문 공개(PRO), comic: 만화·3줄 요약 공개, reason } */
   function teaserRead(id) {
     var st = teaserState();
-    if (!st.enabled || st.sub) return { full: true, reason: st.sub ? "sub" : "off", state: st };
-    var sid = String(id);
-    if (teaser.ids.indexOf(sid) >= 0) return { full: true, reason: "already", state: st };
-    if (st.active && teaser.used < st.limit) {
-      teaser.used++; teaser.ids.push(sid); teaserSave();
-      return { full: true, reason: "teaser", state: teaserState() };
-    }
-    return { full: false, reason: st.expired ? "expired" : "quota", state: st };
+    if (st.sub) return { full: true, comic: true, reason: "sub", state: st };
+    if (!st.enabled) return { full: true, comic: true, reason: "off", state: st };
+    if (st.expired) return { full: false, comic: false, reason: "expired", state: st };
+    /* 체험 중: 만화·3줄 요약은 무제한 무료, 판례 원문 전문은 PRO 전용 */
+    return { full: false, comic: true, reason: "proonly", state: st };
   }
-  /* 변론 도우미 질문 — 같은 하루 한도를 1건 쓴다 */
+  /* 변론 도우미 — 체험 중에도 PRO 유료 전용 */
   function teaserChat() {
     var st = teaserState();
-    if (!st.enabled || st.sub) return { full: true, reason: st.sub ? "sub" : "off", state: st };
-    if (st.active && teaser.used < st.limit) {
-      teaser.used++; teaserSave();
-      return { full: true, reason: "teaser", state: teaserState() };
-    }
-    return { full: false, reason: st.expired ? "expired" : "quota", state: st };
+    if (st.sub) return { full: true, reason: "sub", state: st };
+    if (!st.enabled) return { full: true, reason: "off", state: st };
+    return { full: false, reason: st.expired ? "expired" : "proonly", state: st };
   }
 
   /* 판례 총 건수 — data/index.json 을 읽은 앱의 S.total(또는 data/meta.json 의 total)을 그대로 쓴다.
@@ -216,12 +181,12 @@
     if (doc && doc.trialStartedAt && trialEndsAt() && now() < trialEndsAt()) return "trialing";
     return "none";
   }
-  /* 게이트가 닫혀 있으면(출시 전) 누구나 통과. 3일 맛보기 중에는 한도가 남아 있으면 통과 */
+  /* data-pro-gate 요소(PRO 전용)는 PRO가 아니면 막는다. 정책을 끄면 누구나 통과 */
   function allowed() {
     if (!CONFIG.PAYWALL_ENABLED && !CONFIG.TEASER_ENABLED) return true;
     if (isSubscribed()) return true;
     var st = teaserState();
-    return st.enabled ? !st.locked : true;
+    return !st.proLocked;
   }
 
   function remember(planId, methodId) {
@@ -267,20 +232,19 @@
       '</button>';
   }
 
-  /* 지금 상태에 맞는 맨 위 안내 — 맛보기 중 / 한도 소진 / 3일 종료 / PRO 이용 중 */
+  /* 지금 상태에 맞는 맨 위 안내 — 만화 3일 무료 체험 중 / PRO 맛보기 종료 / PRO 이용 중 */
   function contextNoteHTML() {
     var st = teaserState();
     var tot = totalTxt();
     if (st.sub) return '<p class="spp-ready is-ok"><span>💎</span><span><b>세모판 PRO 이용 중</b> — ' + tot + ' 전문과 변론 도우미를 무제한으로 이용 중이에요.</span></p>';
     if (!st.enabled) return '<p class="spp-ready"><span>ⓘ</span><span>정식 결제 <b>오픈 준비 중</b> — PG 심사가 끝나면 이 화면에서 바로 결제할 수 있어요.</span></p>';
-    if (st.expired) return '<p class="spp-ready"><span>⏳</span><span><b>3일 맛보기 종료</b> — PRO 구독으로 ' + tot + ' 전문 + 변론 도우미 무제한. 검색·만화·3줄 요약 미리보기는 계속 무료예요.</span></p>';
-    if (st.remaining <= 0) return '<p class="spp-ready"><span>🎁</span><span><b>오늘의 무료 열람 ' + st.limit + '건을 모두 사용했어요</b> — 내일 0시에 다시 ' + st.limit + '건 충전! PRO 구독 시 ' + tot + ' 전문 + 변론 도우미 무제한.</span></p>';
-    return '<p class="spp-ready"><span>🎁</span><span><b>3일 맛보기 ' + st.dayNum + '일차</b> — 오늘 무료 열람 ' + st.used + '/' + st.limit + '건 사용 · ' + st.remaining + '건 남음. PRO 구독 시 ' + tot + ' 전문 + 변론 도우미 무제한.</span></p>';
+    if (st.expired) return '<p class="spp-ready"><span>⏳</span><span><b>PRO 맛보기 종료</b> — 3일 무료 체험이 끝났어요. PRO 구독으로 ' + tot + ' 만화 컷·3줄 요약·전문 + 변론 도우미 무제한.</span></p>';
+    return '<p class="spp-ready"><span>🎁</span><span><b>3일 무료 체험 ' + st.dayNum + '일차</b> — 만화 컷·양쪽 말풍선·3줄 요약은 무제한 무료! 판례 원문 전문과 변론 도우미는 PRO 전용이에요.</span></p>';
   }
 
   function freeCardHTML() {
     var st = teaserState();
-    var sub = st.sub ? "PRO 이용 중" : (st.enabled ? (st.expired ? "3일 맛보기 종료" : "3일 맛보기 · 하루 " + st.limit + "건") : "지금 그대로");
+    var sub = st.sub ? "PRO 이용 중" : (st.enabled ? (st.expired ? "PRO 맛보기 종료" : "3일 무료 체험 · 만화·3줄 요약") : "지금 그대로");
     var nowBadge = (!st.sub && (!st.enabled || st.active)) ? '<span class="spp-plan-now">이용 중</span>' : '';
     return '<div class="spp-plan is-free">' +
       '<span class="spp-plan-t">무료</span>' +
@@ -311,11 +275,11 @@
 
       '<div class="spp-feats">' +
         '<span><i>✓</i> 실제 1·2·3심 판례·헌재결정·분쟁조정·행정심판·법령해석례 ' + tot + ' 무제한 열람 — 원문·판시사항·결정요지·결정사항·질의요지·회답</span>' +
-        '<span><i>✓</i> 변론 도우미 상황·쟁점 조합 전부 — 1·2·3심 판례·헌재결정·분쟁조정·행정심판·법령해석례 ' + tot + '에서 근거 검색</span>' +
+        '<span><i>✓</i> 변론 도우미 상황·쟁점 조합 전부 — ' + tot + '에서 근거 검색 (변론 포인트 · 상대방 예상 반박 · 증거 · 서식)</span>' +
         '<span><i>✓</i> 판례별 서식왕 서식 바로 받기(예정)</span>' +
         '<span><i>✓</i> 광고 없이 빠른 화면</span>' +
         '<span><i>✓</i> 언제든 해지</span>' +
-        '<span><i>✓</i> 무료로도 검색 · 만화 · 3줄 요약 미리보기는 계속</span>' +
+        '<span><i>✓</i> 무료로도 첫 방문 3일간 만화 컷 · 양쪽 말풍선 · 3줄 요약 무제한</span>' +
       '</div>' +
 
       '<p class="spp-label">결제수단</p>' +
@@ -508,7 +472,7 @@
 
   /* ── 무료 체험 — 사용자 요청으로 비활성화(TRIAL_HOURS = 0). 켜기 전에는 시작하지 않는다. ── */
   function startTrial() {
-    if (!CONFIG.TRIAL_HOURS) { showToast("3일 맛보기는 첫 방문부터 자동으로 시작됩니다"); return; }
+    if (!CONFIG.TRIAL_HOURS) { showToast("3일 무료 체험은 첫 방문부터 자동으로 시작됩니다 (만화 컷·3줄 요약 무제한)"); return; }
     var t = now();
     doc = { subscription: "trialing", status: "trialing", trialStartedAt: t, trialEndsAt: t + CONFIG.TRIAL_HOURS * 3600 * 1000 };
     showToast("무료 체험 시작! " + (CONFIG.TRIAL_HOURS / 24) + "일 동안 모든 판례가 열려 있어요");
@@ -632,11 +596,10 @@
     METHODS: METHODS,
     PLANS: PLANS,
     keyReady: keyReady,
-    /* 3일 맛보기 → PRO 퍼널 */
-    teaserState: teaserState,        // 현재 맛보기 상태(남은 한도·종료 여부·잠금 여부)
-    teaserHas: teaserHas,            // 오늘 이미 무료로 연 판례인지
-    teaserRead: teaserRead,          // 판례 상세 열기 — 한도 차감 후 { full, reason }
-    teaserChat: teaserChat           // 변론 도우미 질문 — 한도 차감 후 { full, reason }
+    /* 만화 3일 무료 체험 → PRO 퍼널 */
+    teaserState: teaserState,        // 현재 체험 상태(체험 중·종료·만화/전문/변론 잠금 여부)
+    teaserRead: teaserRead,          // 판례 상세 열기 — { full: 원문(PRO), comic: 만화·3줄 요약, reason }
+    teaserChat: teaserChat           // 변론 도우미 — 체험 중에도 PRO 전용 { full, reason }
   };
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);

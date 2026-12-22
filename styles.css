@@ -441,8 +441,11 @@ html.splash-skip #splash{display:none}
 .msg-lock{margin-bottom:14px}
 .msg-lock .bubble-lock{max-width:100%;width:100%;padding:0;background:none;border:0;border-radius:0}
 
-/* 무료 열람 사용 표시(상세 모달 머리) */
+/* 무료 체험 종료 표시(상세 모달 머리) · 목록 잠금 꼬리표 · 변론 도우미 PRO 전용 배지 */
 .quota-chip{display:inline-block;margin-top:7px;padding:2px 8px;border-radius:999px;
   background:rgba(246,189,74,.14);border:1px solid rgba(246,189,74,.32);
   color:#f3d99a;font-size:10.5px;font-weight:700;line-height:1.5}
 .card .foot .tag.lock{background:rgba(246,189,74,.14);color:#f3d99a}
+.prob{display:inline-block;margin-left:6px;padding:2px 7px;border-radius:999px;vertical-align:middle;
+  background:rgba(246,189,74,.16);border:1px solid rgba(246,189,74,.4);color:#f3d99a;
+  font-size:10px;font-weight:800;line-height:1.4;letter-spacing:0;white-space:nowrap}

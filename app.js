@@ -238,6 +238,7 @@ async function load() {
   renderRail();
   renderMeta();
   renderTeaserUI();
+  maybeShowTrialEnd();
   /* ?q=검색어 링크로 들어오면 검색창에 채우고 바로 검색한다 (범죄의 유형 등 다른 앱 연계) */
   try {
     const q0 = String(new URLSearchParams(location.search).get('q') || '').trim();
@@ -346,7 +347,7 @@ function renderChips() {
 function cardHTML(it) {
   const snip = it.snip || it.name;
   const st = proTeaserState();
-  const locked = st.enabled && st.locked && !(window.SEMOPRO && SEMOPRO.teaserHas && SEMOPRO.teaserHas(it.id));
+  const locked = st.enabled && st.comicLocked;   // 72시간 무료 체험 종료 뒤에는 만화·3줄 요약도 PRO 전용
   return `<button class="card" data-id="${it.id}">
     <div class="head">
       <img class="thumb" src="${sceneOf(it)}" alt="" loading="lazy" decoding="async">
@@ -357,7 +358,7 @@ function cardHTML(it) {
       </div>
     </div>
     <p class="snip">${esc(snip)}</p>
-    <div class="foot"><span class="tag">🎨 만화로 보기</span><span class="tag">📄 ${esc(it.form_q)}</span>${locked ? '<span class="tag lock">🔒 전문 PRO</span>' : ''}</div>
+    <div class="foot"><span class="tag">🎨 만화로 보기</span><span class="tag">📄 ${esc(it.form_q)}</span>${locked ? '<span class="tag lock">🔒 PRO 맛보기 종료</span>' : ''}</div>
   </button>`;
 }
 function renderFeed() {
@@ -400,12 +401,15 @@ function renderRail() {
   });
 }
 
-/* ── 3일 맛보기 → PRO 구독 유도 (pro.js 의 SEMOPRO 와 연동) ─────
-   · 첫 방문부터 3일: 검색·목록 전체 무료, 하루 2건까지 판례 전문/변론 도우미 무료
-   · 한도 소진·3일 종료: 만화 + 3줄 요약 미리보기, 전문·핵심 쟁점·변론 심층 결과는 잠금 카드 뒤 */
+/* ── 만화 3일 무료 체험 → PRO 구독 유도 (pro.js 의 SEMOPRO 와 연동) ─────
+   · 첫 방문부터 72시간(3일): 만화 컷(공용 만화 4컷 + 양쪽 다툼 말풍선) + 3줄 요약 + 목록/검색/필터
+     건수 제한 없이 무제한 무료
+   · 판례 원문 전문·핵심 쟁점·서식과 내 사건 변론 도우미는 체험 중에도 PRO 유료 전용
+   · 72시간 종료: 「🔒 PRO 맛보기 종료」 잠금 카드 + PRO 구독 안내 모달로 유도 */
 function proTeaserState() {
   try { if (window.SEMOPRO && SEMOPRO.teaserState) return SEMOPRO.teaserState(); } catch (e) {}
-  return { enabled: false, sub: false, active: false, expired: false, locked: false, used: 0, limit: 2, remaining: 2 };
+  return { enabled: false, sub: false, active: false, expired: false, locked: false,
+           comicFree: true, comicLocked: false, proLocked: false, dayNum: 1, daysLeft: 0, totalDays: 3 };
 }
 function totalCountTxt() {
   return (S.total || 0) ? S.total.toLocaleString('ko-KR') + '건' : '전체';
@@ -415,21 +419,21 @@ function openPro(reason) {
 }
 function teaserReason() {
   const st = proTeaserState();
-  return st.expired ? 'expired' : (st.remaining <= 0 ? 'quota' : 'info');
+  return st.expired ? 'expired' : 'proonly';
 }
 
 let LAST_LOCKED = null;
 function renderTeaserUI() {
   const st = proTeaserState();
-  const locked = !!(st.enabled && st.locked);
+  const locked = !!(st.enabled && st.comicLocked);
   const bar = $('#teaserBar'), foot = $('#teaserFoot');
   if (bar) {
     if (!st.enabled) { bar.hidden = true; }
     else {
       let tx, cls = 'teaserbar';
       if (st.sub) { tx = `💎 세모판 PRO 이용 중 (${totalCountTxt()} 전문 · 변론 도우미 무제한)`; cls += ' is-pro'; }
-      else if (st.expired) { tx = `🔒 3일 맛보기 종료 — PRO 구독 시 ${totalCountTxt()} 전문 + 변론 도우미 무제한`; cls += ' is-locked'; }
-      else { tx = `🎁 3일 맛보기 중 (오늘 무료 열람 ${st.used}/${st.limit}건 · PRO 구독 시 무제한)`; if (st.remaining <= 0) cls += ' is-full'; }
+      else if (st.expired) { tx = `🔒 PRO 맛보기 종료 — PRO 구독 시 ${totalCountTxt()} 만화·전문·변론 도우미 무제한`; cls += ' is-locked'; }
+      else { tx = `🎁 3일 무료 체험 ${st.dayNum}일차 · 만화 컷·3줄 요약 무제한 무료 · 판례 전문·변론 도우미는 PRO 전용`; }
       bar.hidden = false;
       bar.className = cls;
       bar.setAttribute('aria-label', tx + ' — PRO 구독 안내 보기');
@@ -441,27 +445,46 @@ function renderTeaserUI() {
     else {
       foot.hidden = false;
       if (st.sub) foot.textContent = `💎 세모판 PRO 이용 중 · ${totalCountTxt()} 전문 무제한`;
-      else if (st.expired) foot.textContent = `🔒 3일 맛보기 종료 · PRO 구독 시 ${totalCountTxt()} 전문 무제한`;
-      else foot.textContent = `🎁 3일 맛보기 중 · 오늘 무료 열람 ${st.used}/${st.limit}건 · PRO 구독 시 무제한`;
+      else if (st.expired) foot.textContent = `🔒 PRO 맛보기 종료 · PRO 구독 시 ${totalCountTxt()} 만화·전문·변론 도우미 무제한`;
+      else foot.textContent = `🎁 3일 무료 체험 ${st.dayNum}일차 · 만화 컷·3줄 요약 무제한 · 판례 전문·변론 도우미는 PRO 전용`;
     }
   }
   renderChatLock();
   if (LAST_LOCKED !== null && LAST_LOCKED !== locked) renderFeed();
   LAST_LOCKED = locked;
 }
+/* 잠금 카드 — ① 변론 도우미(체험 중에도 🔒 PRO 전용)
+              ② 판례 원문 전문(🔒 PRO로 전문 보기)
+              ③ 72시간 체험 종료 뒤 만화·3줄 요약(🔒 PRO 맛보기 종료) */
 function lockCardHTML(reason, opts) {
   opts = opts || {};
   const st = proTeaserState();
   const tot = totalCountTxt();
-  const sub = reason === 'expired'
-    ? '3일 맛보기가 종료됐어요 · 검색과 만화·3줄 요약 미리보기는 계속 무료'
-    : `오늘 무료 열람 ${st.used}/${st.limit}건을 모두 사용했어요 · 내일 0시에 ${st.limit}건 다시 충전`;
-  const items = opts.chat
-    ? ['🗣️ 대화형 변론 도우미 심층 결과 — 변론 포인트 · 상대방 반박 · 증거·서식', '⚖️ 상세 법리 쟁점과 판례·결정 원문']
-    : ['📄 판례·결정 원문 — 판결요지 · 결정요지 · 분쟁조정 결정사항', '⚖️ 상세 법리 쟁점', '🗣️ 대화형 변론 도우미 심층 결과'];
+  let main, items, sub;
+  if (opts.chat) {
+    main = `🔒 PRO 전용 — 내 사건 변론 도우미는 <b>PRO 구독</b>에서 열려요`;
+    items = ['🗣️ 법정 변론 포인트 — 내 상황에 딱 맞는 유리한 주장',
+             '↩️ 상대방 예상 반박 & 대응 논리',
+             '📎 지금 챙겨야 할 증거 목록 & 바로 쓸 서식'];
+    sub = st.expired
+      ? '3일 무료 체험이 종료됐어요 · PRO 구독 시 만화·전문·변론 도우미 무제한'
+      : '만화 컷·3줄 요약은 체험 3일 동안 무제한 무료 · 변론 도우미는 PRO 전용이에요';
+  } else if (reason === 'expired') {
+    main = `🔒 PRO 맛보기 종료 — 3일 무료 체험이 끝났어요`;
+    items = [`🎨 ${tot} 만화 컷 · 양쪽 말풍선 · 3줄 요약`,
+             '📄 판례·결정 원문 — 판결요지 · 판시사항 · 이유 · 주문',
+             '🗣️ 내 사건 변론 도우미 — 변론 포인트 · 상대방 반박 · 증거·서식'];
+    sub = '검색·목록은 계속 볼 수 있어요 · PRO 구독 시 전부 무제한';
+  } else {
+    main = `🔒 PRO로 전문 보기 — 판례 원문 전문과 핵심 쟁점은 PRO 전용`;
+    items = ['📄 판례·결정 원문 — 판결요지 · 판시사항 · 이유 · 주문',
+             '⚖️ 상세 법리 쟁점',
+             '🗣️ 변론 도우미 · 서식왕 서식 바로 받기'];
+    sub = `만화 컷 · 양쪽 말풍선 · 3줄 요약은 지금 무제한 무료예요 · PRO 구독 시 ${tot} 전문 무제한`;
+  }
   const r = esc(reason || 'info');
   return `<div class="teaserlock${opts.chat ? ' inchat' : ''}"${opts.id ? ` id="${opts.id}"` : ''} data-pro-open="${r}">
-    <p class="tl-main">🔒 PRO 맛보기 끝 — 월 2,500원으로 <b>${esc(tot)} 전문</b> + <b>변론 도우미 무제한</b></p>
+    <p class="tl-main">${main}</p>
     <ul class="tl-list">${items.map(x => `<li>${esc(x)}</li>`).join('')}</ul>
     <button type="button" class="btn gold tl-cta" data-pro-open="${r}">💎 PRO 구독 안내 보기 · 월 2,500원 / 연 25,000원</button>
     <p class="tl-sub">${esc(sub)}</p>
@@ -471,13 +494,16 @@ function renderChatLock() {
   const box = $('#chatLock');
   if (!box) return;
   const st = proTeaserState();
-  if (st.enabled && st.locked) {
+  const show = st.enabled && !st.sub;     // 변론 도우미는 체험 중에도 PRO 유료 전용
+  if (show) {
     box.hidden = false;
-    box.innerHTML = lockCardHTML(st.expired ? 'expired' : 'quota', { chat: true, id: 'chatLockCard' });
+    box.innerHTML = lockCardHTML(st.expired ? 'expired' : 'proonly', { chat: true, id: 'chatLockCard' });
   } else {
     box.hidden = true;
     box.innerHTML = '';
   }
+  const ci = $('#chatInput');
+  if (ci) ci.placeholder = show ? '🔒 변론 도우미는 PRO 전용 — 눌러서 PRO 구독 안내 보기' : '예: 공사하고 대금을 못 받았어요';
 }
 window.refreshTeaserUI = renderTeaserUI;
 
@@ -690,45 +716,24 @@ function rawHTML(d) {
 /* ── 모달 ─────────────────────────────── */
 /* 목록 인덱스만으로는 바로 그린다 → 원문 조각(data/chunks/<id>.json)을 받아
     3줄 요약·핵심 쟁점·판결요지·서식 버튼을 채운다.
-   3일 맛보기: 오늘 무료 열람 한도가 남아 있으면 1건 차감하고 전문 공개,
-   아니면 만화 + 3줄 요약 미리보기 + 「🔒 PRO 맛보기 끝」 잠금 카드를 보여 준다. */
+   2026-12-22 만화 3일 무료 체험 정책:
+   · 체험 중(72시간): 만화 컷 + 양쪽 다툼 말풍선 + 3줄 요약을 무제한 무료(건수 제한 없음).
+     판례 원문 전문·핵심 쟁점·서식은 「🔒 PRO로 전문 보기」 잠금 카드(PRO 유료 전용).
+   · 체험 종료: 「🔒 PRO 맛보기 종료」 잠금 카드.
+   · PRO 구독: 원문 전문까지 전부 열람. */
 async function openModal(id) {
   const it = S.all.find(x => x.id === id);
   if (!it) return;
-  let gate = { full: true, reason: 'off', state: proTeaserState() };
+  let gate = { full: true, comic: true, reason: 'off', state: proTeaserState() };
   try { if (window.SEMOPRO && SEMOPRO.teaserRead) gate = SEMOPRO.teaserRead(id); } catch (e) {}
-  const locked = !gate.full;
+  const comicOpen = gate.comic !== false;
+  const fullOpen = !!gate.full;
   renderTeaserUI();
   S.modalId = id;
 
   const m = $('#modal');
-  const st = proTeaserState();
-  const quotaChip = (!locked && gate.reason === 'teaser' && st.enabled)
-    ? `<span class="quota-chip">🎁 무료 열람 ${st.used}/${st.limit}건 사용 · 오늘 ${st.remaining}건 남음</span>` : '';
   const rawHead = it.expc ? '📄 실제 법령해석례 원문' : (it.adm ? '📄 실제 행정심판 재결례 원문' : (it.fss ? (it.kind === '분쟁조정사례' ? '📄 실제 분쟁조정사례 원문' : '📄 실제 조정결정 원문') : (it.kca ? '📄 실제 조정결정 원문' : (it.cc ? '📄 실제 결정문 원문' : (instOf(it) && it.court !== '대법원' ? '📄 실제 판결문 원문' : '📄 실제 판결요지')))));
-  const detailHTML = locked
-    ? lockCardHTML(gate.reason, { id: 'teaserLock' })
-    : `<div class="blk"><h3>⚖️ 핵심 쟁점</h3><p class="kp" id="kpBox">불러오는 중…</p></div>
-
-      <div class="blk"><h3>${rawHead} <em>${it.fss ? '금융감독원 원문' : (it.kca ? '한국소비자원 원문' : (it.expc ? '법제처 국가법령정보센터 원문' : '국가법령정보센터 원문'))}</em></h3>
-        <p class="rawhint">✍️ <b>금색 굵은 글씨</b>가 이 사건의 핵심 판단 부분입니다</p>
-        <div class="raw" id="rawBox">불러오는 중…</div>
-      </div>
-
-      <div class="acts" id="actsBox"></div>`;
-
-  m.innerHTML = `<div class="dim" data-close></div>
-  <div class="sheet">
-    <div class="bar"><i></i></div>
-    <button class="x" data-close>✕</button>
-    <div class="pad">
-      <div class="mhead">
-        <div class="rowtop"><span class="cat">${esc(it.catnm)}</span>${srcTags(it)}${badge(it)}</div>
-        <h2>${esc(it.name)}</h2>
-        <p class="meta"><b>${esc(it.court)}</b> ${fmtDate(it.date)} ${esc(it.kind)} · ${esc(it.case_no)}</p>
-        ${quotaChip}
-      </div>
-
+  const previewHTML = `
       <div class="comic">
         <img src="${sceneOf(it)}" alt="판례 상황 만화">
         <div class="bub a" id="bubA"></div>
@@ -743,8 +748,30 @@ async function openModal(id) {
 
       <div class="blk" id="sumBlk"><h3>📌 쉬운 3줄 요약</h3>
         <ul class="steps"><li><b>1</b><span class="loadline">불러오는 중…</span></li></ul>
+      </div>`;
+  const detailHTML = fullOpen
+    ? `<div class="blk"><h3>⚖️ 핵심 쟁점</h3><p class="kp" id="kpBox">불러오는 중…</p></div>
+
+      <div class="blk"><h3>${rawHead} <em>${it.fss ? '금융감독원 원문' : (it.kca ? '한국소비자원 원문' : (it.expc ? '법제처 국가법령정보센터 원문' : '국가법령정보센터 원문'))}</em></h3>
+        <p class="rawhint">✍️ <b>금색 굵은 글씨</b>가 이 사건의 핵심 판단 부분입니다</p>
+        <div class="raw" id="rawBox">불러오는 중…</div>
       </div>
 
+      <div class="acts" id="actsBox"></div>`
+    : lockCardHTML(gate.reason || (comicOpen ? 'proonly' : 'expired'), { id: 'teaserLock' });
+
+  m.innerHTML = `<div class="dim" data-close></div>
+  <div class="sheet">
+    <div class="bar"><i></i></div>
+    <button class="x" data-close>✕</button>
+    <div class="pad">
+      <div class="mhead">
+        <div class="rowtop"><span class="cat">${esc(it.catnm)}</span>${srcTags(it)}${badge(it)}</div>
+        <h2>${esc(it.name)}</h2>
+        <p class="meta"><b>${esc(it.court)}</b> ${fmtDate(it.date)} ${esc(it.kind)} · ${esc(it.case_no)}</p>
+      </div>
+
+      ${comicOpen ? previewHTML : ''}
       ${detailHTML}
 
       <div class="srcbox" data-case-no="${esc(it.case_no)}">
@@ -762,6 +789,8 @@ async function openModal(id) {
   const sheet = $('.sheet', m);
   sheet.scrollTop = 0;
 
+  if (!comicOpen) return;   // 72시간 체험 종료 — 「🔒 PRO 맛보기 종료」 잠금 카드만 (누르면 PRO 구독 안내)
+
   const d = await getChunk(it.id);
   if (S.modalId !== id || !$('#modal').classList.contains('on')) return;   // 그새 닫혔다
   const sum = document.getElementById('sumBlk');
@@ -778,7 +807,7 @@ async function openModal(id) {
   const ba = document.getElementById('bubA'), bb = document.getElementById('bubB');
   if (ba && d.comic_a) ba.textContent = d.comic_a;
   if (bb && d.comic_b) bb.textContent = d.comic_b;
-  if (locked) return;   // 맛보기 미리보기 — 만화 말풍선 + 3줄 요약까지만. 전문·쟁점·변론 심층은 잠금 카드 뒤
+  if (!fullOpen) return;   // 체험 중 — 만화 말풍선 + 3줄 요약까지. 원문 전문·쟁점·서식은 「🔒 PRO로 전문 보기」 뒤
   const kp = document.getElementById('kpBox');
   if (kp && d.key_point) kp.textContent = d.key_point;
   const ob = document.getElementById('orderBox');
@@ -804,7 +833,7 @@ function closeModal() {
   $('#modal').classList.remove('on');
   S.modalId = null;
   if (!document.querySelector('.spp-ov')) document.body.style.overflow = '';
-  /* 맛보기 한도가 바뀌었으면 목록의 🔒 표시도 갱신 */
+  /* 목록의 잠금 꼬리표(🔒 PRO 맛보기 종료) 갱신 */
   if (wasOn && proTeaserState().enabled) renderFeed();
 }
 
@@ -1091,7 +1120,7 @@ const uniqList = (arr, cap) => {
 async function ask(text) {
   const q = String(text || '').trim();
   if (!q) return;
-  /* 3일 맛보기 — 변론 도우미 질문도 하루 무료 열람 1건을 쓴다. 한도 소진·3일 종료면 잠금 카드 + 구독 안내 */
+  /* 변론 도우미는 체험 중에도 PRO 유료 전용 — PRO가 아니면 🔒 PRO 전용 잠금 카드 + 구독 안내 모달 */
   let gate = { full: true, reason: 'off' };
   try { if (window.SEMOPRO && SEMOPRO.teaserChat) gate = SEMOPRO.teaserChat(); } catch (e) {}
   renderTeaserUI();
@@ -1099,7 +1128,7 @@ async function ask(text) {
     pushMsg(esc(q), true);
     $('#chatInput').value = '';
     pushLockMsg(lockCardHTML(gate.reason, { chat: true }));
-    openPro(gate.reason || 'quota');
+    openPro(gate.reason || 'proonly');
     return;
   }
   pushMsg(esc(q), true);
@@ -1210,6 +1239,31 @@ async function ask(text) {
   scrollChat();
 }
 
+/* 3일 무료 체험 종료 — 첫 진입에 한 번 「PRO 맛보기 종료」 안내와 함께 PRO 구독 모달을 띄운다 */
+function maybeShowTrialEnd() {
+  try {
+    const st = proTeaserState();
+    if (!(st.enabled && !st.sub && st.expired)) return;
+    if (sessionStorage.getItem('semopan_trial_end_v1') === '1') return;
+    const fire = () => {
+      if (sessionStorage.getItem('semopan_trial_end_v1') === '1') return;
+      const s2 = proTeaserState();
+      if (!(s2.enabled && !s2.sub && s2.expired)) return;
+      sessionStorage.setItem('semopan_trial_end_v1', '1');
+      openPro('expired');
+    };
+    const sp = document.getElementById('splash');
+    if (sp && !document.documentElement.classList.contains('splash-skip')) {
+      let done = false;
+      const go = () => { if (done) return; done = true; setTimeout(fire, 700); };
+      window.addEventListener('semopan:splash-closed', go, { once: true });
+      setTimeout(go, 6500);   // 표지가 안 닫히는 경우 대비
+    } else {
+      setTimeout(fire, 400);
+    }
+  } catch (e) {}
+}
+
 /* ── 이벤트 ───────────────────────────── */
 function bind() {
   $('#catChips').addEventListener('click', e => {
@@ -1254,10 +1308,10 @@ function bind() {
   $$('.tabbar button').forEach(b => b.addEventListener('click', () => {
     const v = b.dataset.view;
     setView(v);
-    /* 한도 소진·3일 종료 뒤에는 변론 도우미를 누르면 잠금 카드 + PRO 구독 안내 모달 */
+    /* 변론 도우미는 체험 중에도 PRO 유료 전용 — 누르면 잠금 카드 + PRO 구독 안내 모달 */
     if (v === 'chat') {
       const st = proTeaserState();
-      if (st.enabled && st.locked) openPro(st.expired ? 'expired' : 'quota');
+      if (st.enabled && !st.sub) openPro(st.expired ? 'expired' : 'proonly');
     }
   }));
   $('#chatForm').addEventListener('submit', e => { e.preventDefault(); ask($('#chatInput').value); });
@@ -1267,7 +1321,7 @@ function bind() {
   $('#openChat').addEventListener('click', () => {
     setView('chat');
     const st = proTeaserState();
-    if (st.enabled && st.locked) openPro(st.expired ? 'expired' : 'quota');
+    if (st.enabled && !st.sub) openPro(st.expired ? 'expired' : 'proonly');
   });
 }
 
