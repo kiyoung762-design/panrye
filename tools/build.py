@@ -14,6 +14,7 @@ import re
 import sys
 import glob
 import time
+import html as _html
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RAW = os.path.join(ROOT, "data", "raw")
@@ -48,6 +49,9 @@ LIFE_TERMS = [
     "동업", "정산금", "내용증명", "지급명령", "소멸시효", "상계", "영업정지", "과징금",
     "부과처분", "정보공개", "국가배상", "손실보상", "토지수용", "면허취소", "세금",
     "종합소득세", "양도소득세", "건강보험료", "국민연금", "산업안전", "중대재해",
+    "종합부동산세", "재산세", "취득세", "상속세", "증여세", "부가가치세", "법인세", "관세", "조세심판",
+    "담합", "과징금", "하도급", "가맹", "표시광고", "불공정거래", "약관", "시정명령",
+    "개인정보", "개인정보유출", "분쟁조정", "계약갱신", "원상복구", "수선의무",
 ]
 _GLOBAL = ["사기", "폭행", "계약", "손해배상", "합의", "고소", "경찰", "검사", "법원",
            "원고", "피고", "취소", "무효", "인정", "위법", "과실", "책임", "청구"]
@@ -2424,6 +2428,569 @@ def _src_expc():
 
 
 
+# ══ 7단계 신규 원천: 조세심판원 · 공정거래위원회 · 개인정보 분쟁조정 · 주택·상가 임대차 분쟁조정 ══
+TAX_RULES = [
+    ("estate", re.compile(r"양도소득세|양도세|취득세|재산세|종합부동산세|종부세|종합합산|주택|토지|부동산|임대|분양|재개발|재건축|조합|농지|임야|지방세|등록면허세|자동차세|주민세|도시지역분|재산분")),
+    ("family", re.compile(r"상속세|증여세|상속|증여|배우자|유류분")),
+    ("labor", re.compile(r"근로소득|원천징수|퇴직소득|산재|고용보험|연말정산")),
+    ("civil", re.compile(r"부가가치세|부가세|법인세|종합소득세|소득세|관세|개별소비세|주세|인지세|교육세")),
+]
+
+
+def classify_tax(name, gist="", reason=""):
+    t = name or ""
+    for cat, rx in TAX_RULES:
+        if rx.search(t):
+            return cat
+    for cat, rx in ADM_RULES:
+        if rx.search(t):
+            return cat
+    return "admin"
+
+
+def verdict_tax(order, gist=""):
+    o = order or ""
+    if re.search(r"각하", o) and re.search(r"기각", o):
+        return "각하·기각"
+    if re.search(r"각하", o):
+        return "각하"
+    if re.search(r"일부\s*인용", o):
+        return "일부인용"
+    if re.search(r"기각", o):
+        return "기각"
+    if re.search(r"취하", o):
+        return "취하"
+    if re.search(r"취소|경정|인용|무효|감액|환급", o):
+        return "인용"
+    return "기타"
+
+
+def vgroup_tax(v):
+    v = str(v or "")
+    if "각하" in v:
+        return "각하"
+    if "기각" in v:
+        return "기각"
+    if re.search(r"인용|취소|경정|감액|환급|무효", v):
+        return "인용"
+    return "기타"
+
+
+def new_sents(text, cap=2400):
+    return kca_sents(kca_text(text), cap)
+
+
+def key_point_tax(gist, name, reason):
+    g0 = re.sub(r"(?<=[가-힣\)])o\s*\(", " / ", gist or "")
+    g0 = re.sub(r"^\s*(?:o|○|●|·)\s*", "", g0)
+    for part in re.split(r"\s*/\s*", g0):
+        part = re.sub(r"^\s*(?:o|○|●|·)\s*", "", part).strip()
+        if len(part) < 14:
+            continue
+        x = kca_tidy(part, 115)
+        if len(x) >= 12:
+            return x
+    gs = new_sents(gist, 1200)
+    if gs:
+        x = kca_tidy(gs[0], 115)
+        if len(x) >= 12:
+            return x
+    x = kca_pick_reason(new_sents(reason, 3000), min_len=22)
+    if x:
+        return x
+    return kca_tidy(name or "", 110)
+
+
+def summary_tax(name, kp, verdict, order_short, gist=""):
+    nm = kca_tidy(name or "", 108)
+    if nm and not nm.endswith(("?", ".", "…", "다", "요")):
+        nm = nm + ("?" if re.search(r"(여부|당부|것인지|인지)$", nm) else " 사안입니다.")
+    line1 = nm or "조세심판원 심판청구 사안입니다."
+    if kp:
+        line2 = f"조세심판원이 따진 것은 {kp}"
+        if not line2.endswith((".", "?", "요", "다", "…")):
+            line2 += "입니다."
+    else:
+        line2 = "조세심판원이 세금 부과처분의 적법성을 따졌습니다."
+    line3 = f"심판결정은 {verdict}입니다." + (f" {order_short}" if order_short else "")
+    return [line1, line2, line3]
+
+
+def _src_tax():
+    items, rich = [], []
+    for path in sorted(glob.glob(os.path.join(RAW, "tax_*.json"))):
+        if os.path.basename(path) == "tax_list.json":
+            continue
+        r = json.load(open(path, encoding="utf-8"))
+        seq = str(r.get("seq") or "")
+        if not seq:
+            continue
+        cid = "tax" + seq
+        name = clean(re.sub(r"\s+", " ", r.get("name") or ""))
+        name = re.sub(r"\[[^\]]*\]$", "", name).strip()
+        if not name:
+            continue
+        case_no = clean(r.get("case_no") or "")
+        date = str(r.get("date") or "")
+        if re.match(r"^\d{8}$", date):
+            date = f"{date[:4]}-{date[4:6]}-{date[6:]}"
+        elif not re.match(r"^\d{4}-\d{2}-\d{2}$", date):
+            date = ""
+        gist = clean(r.get("gist") or "")
+        order = clean(r.get("order") or "")
+        claim = kca_text(r.get("claim") or "")
+        reason = adm_reason(kca_text(r.get("reason") or ""))
+        tax_item = clean(r.get("tax_item") or "")
+        ref_dec = clean(r.get("ref_dec") or "")
+        law = clean(r.get("law") or "")
+        if len(gist) + len(order) + len(claim) + len(reason) < 80:
+            continue
+        cat = classify_tax(name, gist, reason[:400])
+        verdict = verdict_tax(order, gist)
+        vg = vgroup_tax(verdict)
+        kp = key_point_tax(gist, name, reason)
+        ds = new_sents(order, 600)
+        order_short = clean(re.sub(r"^\d+\.\s*", "", ds[0])) if ds else ""
+        order_short = kca_tidy(plain_party(order_short, cat), 150)
+        if not order_short:
+            order_short = kp
+        summary = summary_tax(name, kp, verdict, order_short, gist)
+        a, b = comic_of(cat, kp, gist[:1800] or reason[:1800], verdict, order[:1200], claim[:1500], name,
+                        claim[:800] + " " + gist[:800] + " " + reason[:800], cid)
+        snip = clean(re.sub(r"^\d+\.\s*", "", order_short or ""))
+        if len(snip) < 24:
+            snip = kp
+        if len(snip) > SNIP_MAX:
+            snip = snip[:SNIP_MAX].rstrip(" ,·") + "…"
+        body = name + " " + kp + " " + tax_item + " " + gist[:1200] + " " + order + " " + reason[:2000]
+        tags = tag_text(body, VOCAB, VOCAB_ALL)
+        src = clean(r.get("src") or f"https://www.law.go.kr/LSW/specialDeccInfoP.do?specialDeccSeq={seq}&trbClsCd=360101")
+        fq = "이의신청서"
+        light = {
+            "id": cid, "cat": cat, "catnm": CAT_NAME[cat][0], "name": name,
+            "court": "조세심판원", "date": date, "kind": "조세심판", "case_no": case_no,
+            "verdict": verdict, "vgroup": vg, "key_point": kp, "summary": summary,
+            "form_q": fq, "evidence": ADM_EVIDENCE, "comic_a": a, "comic_b": b,
+            "src": src, "tags": tags, "snip": snip, "o": order_short, "feat": 0, "tax": True,
+        }
+        fullchunk = {
+            "id": cid, "tax": True, "summary": summary, "key_point": kp, "form_q": fq,
+            "comic_a": a, "comic_b": b, "kind": "조세심판", "verdict": verdict,
+            "court": "조세심판원", "org": "조세심판원", "date": date, "case_no": case_no,
+            "name": name, "src": src, "tax_item": tax_item[:120], "gist": gist[:500],
+            "ref_dec": ref_dec[:120], "order": order[:450], "claim": claim[:200],
+            "reason": reason[:1200], "law": law[:150],
+        }
+        rich.append(fullchunk)
+        items.append(light)
+    return items, rich
+
+
+FTC_RULES = [
+    ("build", re.compile(r"하도급|도급|건설|건축|시공|입찰|공사|골재|레미콘|엔지니어링")),
+    ("insurance", re.compile(r"보험|금융|증권|은행|카드|저축은행")),
+    ("medical", re.compile(r"의약품|의료|병원|제약|건강기능식품")),
+    ("resale", re.compile(r"소비자|전자상거래|표시\s*광고|광고|방문판매|다단계|할부|청약철회|환불|통신판매|상품권|온라인")),
+    ("civil", re.compile(r"가맹|대리점|유통|판매|공급|약관|계약|거래|재판매|판매가격|고객유인")),
+]
+
+
+def classify_ftc(name, gist="", reason=""):
+    t = name or ""
+    for cat, rx in FTC_RULES:
+        if rx.search(t):
+            return cat
+    return "admin"
+
+
+def verdict_ftc(order, gist, head):
+    o = order or ""
+    h = head or ""
+    if "시정권고" in h or "시정권고" in o[:120]:
+        return "시정권고"
+    if re.search(r"기각", o):
+        return "기각"
+    if re.search(r"각하", o):
+        return "각하"
+    has_sm = "시정명령" in o or "시정명령" in gist
+    has_gj = "과징금" in o or "과징금" in gist
+    if has_sm and has_gj:
+        return "시정명령·과징금"
+    if has_gj:
+        return "과징금"
+    if has_sm:
+        return "시정명령"
+    if "경고" in o:
+        return "경고"
+    if "고발" in o:
+        return "고발"
+    return "의결"
+
+
+def vgroup_ftc(v):
+    v = str(v or "")
+    if "각하" in v:
+        return "각하"
+    if "기각" in v:
+        return "기각"
+    return "인용"
+
+
+def key_point_ftc(order, gist, reason, name):
+    os_ = new_sents(order, 800)
+    if os_:
+        x = kca_tidy(os_[0], 115)
+        if len(x) >= 14:
+            return x
+    gs = new_sents(gist, 1200)
+    for g in gs:
+        if re.match(r"^(?:사건번호|사건명|피심인|피\s*심\s*인|심의종결일)", g):
+            continue
+        x = kca_tidy(g, 115)
+        if len(x) >= 14:
+            return x
+    x = kca_pick_reason(new_sents(reason, 3000), min_len=22)
+    return x or kca_tidy(name or "", 110)
+
+
+def summary_ftc(name, kp, verdict, order_short):
+    nm = re.sub(r"\s*에\s*대한\s*건$", "", name or "").strip()
+    line1 = (kca_tidy(nm, 100) + " 사안입니다.") if nm else "공정거래위원회 의결 사안입니다."
+    if kp:
+        line2 = f"공정거래위원회가 따진 것은 {kp}"
+        if not line2.endswith((".", "?", "요", "다", "…")):
+            line2 += "입니다."
+    else:
+        line2 = "공정거래위원회가 불공정거래 여부를 따졌습니다."
+    line3 = f"의결은 {verdict}입니다." + (f" {order_short}" if order_short else "")
+    return [line1, line2, line3]
+
+
+def _src_ftc():
+    items, rich = [], []
+    for path in sorted(glob.glob(os.path.join(RAW, "ftc_*.json"))):
+        if os.path.basename(path) == "ftc_list.json":
+            continue
+        r = json.load(open(path, encoding="utf-8"))
+        seq = str(r.get("seq") or "")
+        if not seq:
+            continue
+        cid = "ftc" + seq
+        name = clean(re.sub(r"\s+", " ", r.get("name") or ""))
+        if not name:
+            continue
+        case_no = clean(r.get("case_no") or "")
+        date = str(r.get("date") or "")
+        if not re.match(r"^\d{4}-\d{2}-\d{2}$", date):
+            date = ""
+        gist = clean(r.get("gist") or "")
+        order = clean(r.get("order") or "")
+        claim = kca_text(r.get("claim") or "")
+        reason = adm_reason(kca_text(r.get("reason") or ""))
+        extra = clean(r.get("extra") or "")
+        head = clean(r.get("head") or "")
+        if len(gist) + len(order) + len(claim) + len(reason) < 80:
+            continue
+        cat = classify_ftc(name, gist, reason[:300])
+        verdict = verdict_ftc(order, gist, head)
+        vg = vgroup_ftc(verdict)
+        kp = key_point_ftc(order, gist, reason, name)
+        ds = new_sents(order, 600)
+        order_short = clean(re.sub(r"^\d+\.\s*", "", ds[0])) if ds else ""
+        order_short = kca_tidy(plain_party(order_short, cat), 150)
+        if not order_short:
+            order_short = kp
+        summary = summary_ftc(name, kp, verdict, order_short)
+        a, b = comic_of(cat, kp, order[:1800] or reason[:1800], verdict, order[:1200], claim[:1500], name,
+                        gist[:800] + " " + reason[:800], cid)
+        snip = clean(re.sub(r"^\d+\.\s*", "", order_short or ""))
+        if len(snip) < 24:
+            snip = kp
+        if len(snip) > SNIP_MAX:
+            snip = snip[:SNIP_MAX].rstrip(" ,·") + "…"
+        body = name + " " + kp + " " + gist[:1000] + " " + order + " " + reason[:2000]
+        tags = tag_text(body, VOCAB, VOCAB_ALL)
+        src = clean(r.get("src") or f"https://www.law.go.kr/LSW/ftcInfoP.do?ftcSeq={seq}&cmtClsCd=460101")
+        fq = form_q(cat, name)
+        light = {
+            "id": cid, "cat": cat, "catnm": CAT_NAME[cat][0], "name": name,
+            "court": "공정거래위원회", "date": date, "kind": "공정위 결정", "case_no": case_no,
+            "verdict": verdict, "vgroup": vg, "key_point": kp, "summary": summary,
+            "form_q": fq, "evidence": EVIDENCE.get(cat, []), "comic_a": a, "comic_b": b,
+            "src": src, "tags": tags, "snip": snip, "o": order_short, "feat": 0, "ftc": True,
+        }
+        fullchunk = {
+            "id": cid, "ftc": True, "summary": summary, "key_point": kp, "form_q": fq,
+            "comic_a": a, "comic_b": b, "kind": "공정위 결정", "verdict": verdict,
+            "court": "공정거래위원회", "org": "공정거래위원회", "date": date, "case_no": case_no,
+            "name": name, "src": src, "head": head[:150], "gist": gist[:350],
+            "order": order[:400], "claim": claim[:200], "reason": reason[:800], "extra": extra[:150],
+        }
+        rich.append(fullchunk)
+        items.append(light)
+    return items, rich
+
+
+def classify_pipc(name, violation="", synopsis=""):
+    v = violation or ""
+    if re.search(r"유출|누설|해킹|안전조치|훼손", v):
+        return "civil"
+    if re.search(r"동의 없는|수집|이용|제공|목적 외|과도한", v):
+        return "civil"
+    if re.search(r"열람|정정|삭제|처리정지|동의철회", v):
+        return "admin"
+    return "civil"
+
+
+def dehtml(s):
+    """게시판 본문에 섞여 오는 HTML(이중 이스케이프 포함)을 걷어 낸다 — 개인정보 조정사례용."""
+    s = _html.unescape(s or "")
+    s = re.sub(r"(?is)<(script|style)[^>]*>.*?</\1>", " ", s)
+    s = re.sub(r"(?i)<br\s*/?>", "\n", s)
+    s = re.sub(r"(?i)</(p|div|li|tr|h[1-6])>", "\n", s)
+    s = re.sub(r"<[^>]+>", "", s)
+    s = _html.unescape(s).replace("\u200b", "").replace("\xa0", " ")
+    s = re.sub(r"[ \t]+", " ", s)
+    s = re.sub(r"\n\s*\n+", "\n", s)
+    return s.strip()
+
+
+def pipc_split(text, result="", judgment=""):
+    t = dehtml(text)
+    i1 = re.search(r"(?:❍|○|o)\s*사건\s*개요\s*[:：]?", t)
+    i2 = re.search(r"(?:❍|○|o)\s*위원회\s*판단\s*[:：]?\s*", t)
+    syn, jud, res = "", "", dehtml(result)
+    if i1:
+        end = i2.start() if i2 and i2.start() > i1.end() else len(t)
+        syn = t[i1.end():end].strip()
+    if i2:
+        tail = t[i2.end():]
+        nl = tail.find("\n")
+        first = tail[:nl].strip() if nl >= 0 else tail.strip()
+        rest = tail[nl + 1:].strip() if nl >= 0 else ""
+        if first and len(first) <= 40:
+            if not res:
+                res = first
+            jud = rest
+        else:
+            jud = tail.strip()
+    if not jud:
+        jud = dehtml(judgment) or t
+    return syn, jud, res
+
+
+def verdict_pipc(result, judgment=""):
+    r = (result or "") + " " + (judgment or "")[:200]
+    if re.search(r"각하", r):
+        return "각하"
+    if re.search(r"기각", r):
+        return "기각"
+    if re.search(r"손해배상", r) and re.search(r"재발방지", r):
+        return "손해배상·재발방지"
+    if re.search(r"손해배상", r):
+        return "손해배상"
+    if re.search(r"재발방지|대책", r):
+        return "재발방지"
+    if re.search(r"조정성립", r):
+        return "조정성립"
+    if re.search(r"인용", r):
+        return "인용"
+    if result and len(result) <= 24 and not re.match(r"^[-–•]", result):
+        return kca_tidy(result, 20)
+    return "조정사례"
+
+
+def vgroup_pipc(v):
+    v = str(v or "")
+    if "각하" in v:
+        return "각하"
+    if "기각" in v:
+        return "기각"
+    return "인용"
+
+
+def key_point_pipc(synopsis, judgment, name):
+    for src in (synopsis, judgment):
+        x = kca_pick_first(new_sents(src, 1500))
+        if x:
+            return x
+    x = kca_pick_reason(new_sents(judgment, 2000), min_len=22)
+    return x or kca_tidy(name or "", 110)
+
+
+def summary_pipc(name, kp, verdict, violation):
+    nm = kca_tidy(name or "", 100)
+    line1 = (nm + " 사안입니다.") if nm else "개인정보 분쟁조정 사안입니다."
+    if kp:
+        line2 = f"개인정보분쟁조정위원회가 따진 것은 {kp}"
+        if not line2.endswith((".", "?", "요", "다", "…")):
+            line2 += "입니다."
+    else:
+        line2 = "개인정보분쟁조정위원회가 개인정보 침해 여부를 따졌습니다."
+    line3 = ("공개된 개인정보 분쟁조정 사례입니다." if verdict == "조정사례" else f"위원회 판단은 {verdict}입니다.") + (f" ({violation})" if violation else "")
+    return [line1, line2, line3]
+
+
+def _src_pipc():
+    items, rich = [], []
+    for path in sorted(glob.glob(os.path.join(RAW, "pipc_*.json"))):
+        if os.path.basename(path) == "pipc_list.json":
+            continue
+        r = json.load(open(path, encoding="utf-8"))
+        seq = str(r.get("seq") or "")
+        if not seq:
+            continue
+        cid = "pipc" + seq
+        name = clean(re.sub(r"\s+", " ", r.get("name") or ""))
+        if not name:
+            continue
+        year = str(r.get("year") or "").strip()
+        pdate = str(r.get("date") or "").strip()
+        date = pdate if re.match(r"^\d{4}-\d{2}-\d{2}$", pdate) else year
+        synopsis, judgment, result = pipc_split(r.get("text") or "", r.get("result") or "", r.get("judgment") or "")
+        if len(synopsis) + len(judgment) < 60:
+            synopsis = clean(kca_text(r.get("synopsis") or ""))
+            judgment = clean(kca_text(r.get("judgment") or ""))
+            result = clean(r.get("result") or "")
+        violation = clean(r.get("violation") or "")
+        if len(synopsis) + len(judgment) < 60:
+            continue
+        cat = classify_pipc(name, violation, synopsis)
+        verdict = verdict_pipc(result, judgment)
+        vg = vgroup_pipc(verdict)
+        kp = key_point_pipc(synopsis, judgment, name)
+        summary = summary_pipc(name, kp, verdict, violation)
+        a, b = comic_of(cat, kp, (synopsis + " " + judgment)[:1800], verdict, "", synopsis[:1500], name,
+                        synopsis[:800] + " " + judgment[:800], cid)
+        snip = kca_tidy((synopsis.split("\n")[0] if synopsis else kp), SNIP_MAX)
+        if len(snip) < 12:
+            snip = kp
+        if len(snip) > SNIP_MAX:
+            snip = snip[:SNIP_MAX].rstrip(" ,·") + "…"
+        body = name + " " + kp + " " + violation + " " + synopsis[:1200] + " " + judgment[:1500]
+        tags = tag_text(body, VOCAB, VOCAB_ALL)
+        src = clean(r.get("src") or "https://kopico.go.kr/mng/exammngMain.do")
+        fq = form_q(cat, name)
+        case_no = f"{year} {r.get('kind') or '조정결정사례'}".strip()
+        light = {
+            "id": cid, "cat": cat, "catnm": CAT_NAME[cat][0], "name": name,
+            "court": "개인정보분쟁조정위원회", "date": date, "kind": "개인정보 조정", "case_no": case_no,
+            "verdict": verdict, "vgroup": vg, "key_point": kp, "summary": summary,
+            "form_q": fq, "evidence": EVIDENCE.get(cat, []), "comic_a": a, "comic_b": b,
+            "src": src, "tags": tags, "snip": snip, "o": snip, "feat": 0, "pipc": True,
+        }
+        fullchunk = {
+            "id": cid, "pipc": True, "summary": summary, "key_point": kp, "form_q": fq,
+            "comic_a": a, "comic_b": b, "kind": "개인정보 조정", "verdict": verdict,
+            "court": "개인정보분쟁조정위원회", "org": "개인정보분쟁조정위원회", "date": date,
+            "case_no": case_no, "name": name, "src": src, "violation": violation[:200],
+            "result": result[:400], "synopsis": synopsis[:3000], "judgment": judgment[:4000],
+        }
+        rich.append(fullchunk)
+        items.append(light)
+    return items, rich
+
+
+def _rent_parts(text):
+    """임대차 조정사례 본문에서 사건개요·쟁점·조정 결과를 뽑는다."""
+    t = kca_text(text)
+    syn = ""
+    m = re.search(r"(?:사건\s*개요|사실\s*관계)\s*\n?(.*?)(?=\n\s*(?:[가-힣]\s*\.\s*|[□■◈]|\d+\s*\.\s*)[^\n]{0,30}(?:의견|쟁점|관련|조정|판단)|" 
+                  r"신청인[^\n]{0,12}의견|피신청인[^\n]{0,12}의견|\n\s*쟁점|$)", t, re.S)
+    if m:
+        syn = m.group(1).strip()
+    kp = ""
+    m = re.search(r"쟁점\s*\)?\s*[:：]?\s*\n?([^\n]{8,220})", t)
+    if m:
+        kp = m.group(1).strip()
+        kp = re.split(r"\s+(?=\d+\s*\.\s)", kp)[0].strip()
+    res = ""
+    m = re.search(r"조정\s*결과\s*[:：]?\s*\n?([^\n]{4,260})", t)
+    if m:
+        res = m.group(1).strip()
+    if not res:
+        m = re.search(r"조정\s*주문\s*\n?([^\n]{4,260})", t)
+        if m:
+            res = m.group(1).strip()
+    return syn, kp, res
+
+
+def verdict_rent(text, res=""):
+    t = text or ""
+    if re.search(r"조정\s*불성립|불성립", t):
+        return "조정불성립"
+    if re.search(r"기각", res or ""):
+        return "기각"
+    return "조정"
+
+
+def vgroup_rent(v):
+    v = str(v or "")
+    if "불성립" in v or "기각" in v:
+        return "기각"
+    return "인용"
+
+
+def _src_rent():
+    items, rich = [], []
+    paths = [p for p in glob.glob(os.path.join(RAW, "rent*.json")) if os.path.basename(p) != "rent_list.json"]
+    paths += glob.glob(os.path.join(RAW, "reb*.json"))
+    for path in sorted(paths):
+        r = json.load(open(path, encoding="utf-8"))
+        cid = str(r.get("id") or "")
+        if not cid:
+            continue
+        is_hl = r.get("src") == "hl"
+        name = clean(re.sub(r"\s+", " ", r.get("name") or ""))
+        text = clean(kca_text(r.get("text") or ""))
+        if not name or len(text) < 60:
+            continue
+        date = str(r.get("date") or "")
+        if not re.match(r"^\d{4}-\d{2}-\d{2}$", date):
+            date = ""
+        syn, kp_raw, res_raw = _rent_parts(text)
+        cat = "estate"
+        verdict = verdict_rent(text, res_raw)
+        vg = vgroup_rent(verdict)
+        kp = kca_tidy(kp_raw, 115) if kp_raw else ""
+        if not kp:
+            kp = kca_pick_first(new_sents(syn or text[:1200], 1200)) or kca_tidy(name, 110)
+        res_short = kca_tidy(res_raw, 140) if res_raw else ""
+        summary = [
+            (kca_tidy(name, 100) + " 사안입니다."),
+            (f"임대차분쟁조정위원회가 따진 것은 {kp}" + ("" if kp.endswith((".", "?", "요", "다", "…")) else "입니다.")),
+            ("조정 결과는 " + res_short if res_short else "자세한 조정 내용은 원문을 참고하세요."),
+        ]
+        a, b = comic_of(cat, kp, (syn + " " + text)[:1800], verdict, res_short[:1200], syn[:1500], name,
+                        syn[:800] + " " + text[:800], cid)
+        snip = res_short or kp
+        if len(snip) > SNIP_MAX:
+            snip = snip[:SNIP_MAX].rstrip(" ,·") + "…"
+        body = name + " " + kp + " " + (r.get("cat") or "") + " " + text[:2500]
+        tags = tag_text(body, VOCAB, VOCAB_ALL)
+        src = clean(r.get("url") or r.get("src") or "")
+        court = "대한법률구조공단 임대차분쟁조정위원회" if is_hl else "한국부동산원·LH 임대차분쟁조정위원회"
+        fq = form_q("estate", name)
+        case_no = "임대차 조정사례"
+        light = {
+            "id": cid, "cat": cat, "catnm": CAT_NAME[cat][0], "name": name,
+            "court": court, "date": date, "kind": "임대차 조정", "case_no": case_no,
+            "verdict": verdict, "vgroup": vg, "key_point": kp, "summary": summary,
+            "form_q": fq, "evidence": EVIDENCE["estate"], "comic_a": a, "comic_b": b,
+            "src": src, "tags": tags, "snip": snip, "o": res_short or kp, "feat": 0, "rent": True,
+        }
+        fullchunk = {
+            "id": cid, "rent": True, "summary": summary, "key_point": kp, "form_q": fq,
+            "comic_a": a, "comic_b": b, "kind": "임대차 조정", "verdict": verdict,
+            "court": court, "org": clean(r.get("org") or court), "date": date, "case_no": case_no,
+            "name": name, "src": src, "rcat": clean(r.get("cat") or ""), "rkind": clean(r.get("kind") or ""),
+            "synopsis": syn[:1500], "result_text": res_raw[:500], "text": text[:3500],
+        }
+        rich.append(fullchunk)
+        items.append(light)
+    return items, rich
+
+
 def main():
     global VOCAB, VOCAB_ALL, G_CURATED, G_FEATURED
     curated = load_curated()
@@ -2441,7 +3008,8 @@ def main():
     rich = []
     FSS_SRC = {}
     _srcs = [("prec", _src_prec), ("low", _src_low), ("detc", _src_detc),
-             ("kca", _src_kca), ("fss", _src_fss), ("adm", _src_adm), ("expc", _src_expc)]
+             ("kca", _src_kca), ("fss", _src_fss), ("adm", _src_adm), ("expc", _src_expc),
+             ("tax", _src_tax), ("ftc", _src_ftc), ("pipc", _src_pipc), ("rent", _src_rent)]
     _jobs = int(os.environ.get("SEMOPAN_BUILD_JOBS", "4"))
     print(f"  [build] 원천 {len(_srcs)}개 · 병렬 {_jobs} (VOCAB {len(VOCAB)})", flush=True)
 
@@ -2477,6 +3045,8 @@ def main():
     seen, seen_low, out = set(), set(), []
     for it in items:
         k = (it["case_no"], it["name"])
+        if it.get("tax") or it.get("ftc") or it.get("pipc") or it.get("rent"):
+            k = ("new", it["id"])
         if it.get("low"):
             lk = (it["court"], it["case_no"])
             if lk in seen_low or k in seen:
@@ -2541,6 +3111,10 @@ def main():
     adm_ids = [it["id"] for it in out if it.get("adm")]
     expc_ids = [it["id"] for it in out if it.get("expc")]
     low_ids = [it["id"] for it in out if it.get("low")]
+    tax_ids = [it["id"] for it in out if it.get("tax")]
+    ftc_ids = [it["id"] for it in out if it.get("ftc")]
+    pipc_ids = [it["id"] for it in out if it.get("pipc")]
+    rent_ids = [it["id"] for it in out if it.get("rent")]
     meta = {
         "v": 2,
         "total": len(out),
@@ -2554,11 +3128,19 @@ def main():
         "adm": adm_ids,
         "expc_total": len(expc_ids),
         "expc": expc_ids,
+        "tax_total": len(tax_ids),
+        "tax": tax_ids,
+        "ftc_total": len(ftc_ids),
+        "ftc": ftc_ids,
+        "pipc_total": len(pipc_ids),
+        "pipc": pipc_ids,
+        "rent_total": len(rent_ids),
+        "rent": rent_ids,
         "low_total": len(low_ids),
         "updated": max((it["date"] for it in out), default=""),
         "built": __import__("datetime").date.today().isoformat(),
         "cats": {c: sum(1 for it in out if it["cat"] == c) for c in ORDER},
-        "source": "국가법령정보센터(law.go.kr) 공개 판례(대법원·고등법원·지방법원·행정법원·가정법원·특허법원 등) · 헌법재판소 결정례 · 한국소비자원 소비자분쟁조정위원회 결정사례(kca.go.kr) · 금융감독원 금융분쟁조정위원회 결정례·분쟁조정사례(fss.or.kr) · 국민권익위원회 중앙행정심판위원회 행정심판재결례(law.go.kr) · 법제처 법령해석례(law.go.kr)",
+        "source": "국가법령정보센터(law.go.kr) 공개 판례(대법원·고등법원·지방법원·행정법원·가정법원·특허법원 등) · 헌법재판소 결정례 · 한국소비자원 소비자분쟁조정위원회 결정사례(kca.go.kr) · 금융감독원 금융분쟁조정위원회 결정례·분쟁조정사례(fss.or.kr) · 국민권익위원회 중앙행정심판위원회 행정심판재결례(law.go.kr) · 법제처 법령해석례(law.go.kr) · 조세심판원 결정례(law.go.kr) · 공정거래위원회 결정문(law.go.kr) · 개인정보분쟁조정위원회 조정사례(kopico.go.kr) · 주택·상가건물 임대차분쟁조정위원회 조정사례(hldcc.or.kr) · 한국부동산원·LH 임대차분쟁조정위원회 조정사례(adrhome.reb.or.kr)",
     }
     index = {
         "v": 2,
@@ -2570,6 +3152,10 @@ def main():
         "fss_total": len(fss_ids),
         "adm_total": len(adm_ids),
         "expc_total": len(expc_ids),
+        "tax_total": len(tax_ids),
+        "ftc_total": len(ftc_ids),
+        "pipc_total": len(pipc_ids),
+        "rent_total": len(rent_ids),
         "low_total": len(low_ids),
         "cats": meta["cats"],
         "cols": COLS,

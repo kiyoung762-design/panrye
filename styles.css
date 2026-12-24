@@ -113,8 +113,9 @@ img{display:block;max-width:100%}
 .comiccard .mt{font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
 /* ── cards ────────────────────────────── */
-.count{display:flex;align-items:center;gap:8px;margin:18px 0 10px;font-size:12.5px;color:var(--muted)}
+.count{display:block;margin:18px 0 10px;font-size:12.5px;color:var(--muted);line-height:1.6}
 .count b{color:var(--gold);font-size:13.5px}
+.count .cnt{white-space:nowrap}
 .list{display:grid;gap:11px}
 @media(min-width:760px){.list{grid-template-columns:1fr 1fr;gap:13px}}
 .card{
@@ -134,6 +135,10 @@ img{display:block;max-width:100%}
 .fss-tag{font-size:10.5px;font-weight:800;border-radius:6px;padding:2px 6px;color:#b7f0d8;background:rgba(52,211,153,.14);border:1px solid rgba(52,211,153,.45);letter-spacing:-.01em}
 .adm-tag{font-size:10.5px;font-weight:800;border-radius:6px;padding:2px 6px;color:#d6c8ff;background:rgba(139,120,255,.16);border:1px solid rgba(165,145,255,.46);letter-spacing:-.01em}
 .expc-tag{font-size:10.5px;font-weight:800;border-radius:6px;padding:2px 6px;color:#ffc2dc;background:rgba(236,72,153,.15);border:1px solid rgba(244,114,182,.46);letter-spacing:-.01em}
+.tax-tag{font-size:10.5px;font-weight:800;border-radius:6px;padding:2px 6px;color:#a8e6ff;background:rgba(56,189,248,.14);border:1px solid rgba(56,189,248,.45);letter-spacing:-.01em}
+.ftc-tag{font-size:10.5px;font-weight:800;border-radius:6px;padding:2px 6px;color:#ffd0b0;background:rgba(249,115,22,.14);border:1px solid rgba(249,115,22,.45);letter-spacing:-.01em}
+.rent-tag{font-size:10.5px;font-weight:800;border-radius:6px;padding:2px 6px;color:#f0e3b0;background:rgba(202,138,4,.16);border:1px solid rgba(234,179,8,.42);letter-spacing:-.01em}
+.pipc-tag{font-size:10.5px;font-weight:800;border-radius:6px;padding:2px 6px;color:#c8f5a8;background:rgba(132,204,22,.14);border:1px solid rgba(132,204,22,.42);letter-spacing:-.01em}
 .inst-tag{font-size:10.5px;font-weight:800;border-radius:6px;padding:2px 6px;letter-spacing:-.01em}
 .inst-tag.i1{color:#8ee6cf;background:rgba(48,200,160,.13);border:1px solid rgba(90,215,180,.42)}
 .inst-tag.i2{color:#d8b8ff;background:rgba(160,120,255,.15);border:1px solid rgba(180,150,255,.45)}
