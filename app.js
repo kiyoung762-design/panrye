@@ -1484,14 +1484,14 @@ async function initTodayVisitors() {
   } catch (e) { /* 오프라인·차단·실패 시에는 조용히 표시하지 않음 */ }
 }
 
-/* ── 오프닝 음성 (표지가 닫히며 1회 재생) + 헤더 사운드 토글 ─────────────
-   · 표지가 닫히고 첫 화면으로 넘어갈 때 「세상의 모든 판례, 세모판.」 안내 음성을 1회 재생한다.
+/* ── 오프닝 음성 (법원 문이 열리기 시작할 때 1회 재생) + 헤더 사운드 토글 ─────────────
+   · 법원 문이 열리기 시작하는 순간(semopan:doors-open) 「세상의 모든 판례, 세모판.」 안내 음성을 1회 재생한다.
    · 헤더의 🔊/🔇 토글이 OFF(localStorage semopan_sound='0')면 재생하지 않는다.
-   · 표지를 탭해서 닫으면 제스처 안에서 바로 재생, 5초 자동 닫힘 때 브라우저가 자동재생을 막으면
+   · 탭·건너뛰기로 닫으면 제스처 안에서 바로 재생, 자동으로 문이 열릴 때 브라우저가 자동재생을 막으면
      (NotAllowedError) 조용히 삼키고 직후 첫 터치·클릭·키 입력에서 1회 자연스럽게 재생한다(콘솔 오류 0). */
 const INTRO_SRC = 'assets/audio/intro_ko.mp3?v=2';
 const SOUND_KEY = 'semopan_sound';
-let introAudio = null, introPlayed = false, introFallbackArmed = false, introFallbackHandler = null;
+let introAudio = null, introPlayed = false, introFallbackArmed = false, introFallbackHandler = null, introDoorFired = false;
 function soundOn() {
   try { return localStorage.getItem(SOUND_KEY) !== '0'; } catch (e) { return true; }
 }
@@ -1566,7 +1566,14 @@ function initIntroSound() {
       updateSoundUI();
     });
   }
+  window.addEventListener('semopan:doors-open', (ev) => {
+    introDoorFired = true;
+    const tap = !!(ev && ev.detail && ev.detail.tap);
+    if (soundOn()) ensureIntroAudio();
+    playIntro(!tap);            // 문 열림 시작과 동시에 재생 시도 / 막히면 첫 터치 때 1회
+  });
   window.addEventListener('semopan:splash-closed', (ev) => {
+    if (introDoorFired) return; // 문 열림 이벤트에서 이미 처리됨
     const tap = !!(ev && ev.detail && ev.detail.tap);
     if (soundOn()) ensureIntroAudio();
     playIntro(!tap);            // 탭 닫힘=제스처 안에서 바로 재생 / 자동 닫힘=막히면 첫 터치 때 1회

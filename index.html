@@ -12,17 +12,13 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="assets/icons/icon-192.png">
 <link rel="apple-touch-icon" href="assets/icons/icon-192.png">
-<link rel="stylesheet" href="styles.css?v=30">
-<script>/* 오프닝 화면을 이미 본 세션이면 깜빡임 없이 건너뛴다 */try{var _seen=sessionStorage.getItem('semopan_opening_v3')==='1';var _force=/(^|[?&])opening=1/.test(location.search);if(_seen&&!_force)document.documentElement.className+=' splash-skip';}catch(e){}</script>
+<link rel="stylesheet" href="styles.css?v=31">
+<script>/* 오프닝 화면을 이미 본 세션이면 깜빡임 없이 건너뛴다 */try{var _seen=sessionStorage.getItem('semopan_opening_v4')==='1';var _force=/(^|[?&])opening=1/.test(location.search);if(_seen&&!_force)document.documentElement.className+=' splash-skip';}catch(e){}</script>
 </head>
 <body>
 
-<!-- ═══ 오프닝(스플래시) ═══ -->
-<div id="splash" class="splash" role="status" aria-label="세모판 — 세상의 모든 판례">
-  <div class="splash-glow" aria-hidden="true"></div>
-  <div class="splash-mid">
-    <div class="splash-emblem">
-      <svg viewBox="0 0 160 160" role="img" aria-label="삼각 기단 위에 선 정의의 저울">
+<svg width="0" height="0" style="position:absolute;overflow:hidden" aria-hidden="true" focusable="false">
+  <symbol id="semopanCrest" viewBox="0 0 160 160">
         <defs>
           <linearGradient id="gGold" gradientUnits="userSpaceOnUse" x1="58" y1="14" x2="102" y2="130">
             <stop offset="0" stop-color="#ffefc6"/>
@@ -89,36 +85,128 @@
             <path d="M40.6 39 H58.2 M101.8 39 H119.4" stroke-width="1.6" opacity=".6"/>
           </g>
         </g>
-      </svg>
+        </symbol>
+</svg>
+
+<!-- ═══ 오프닝(스플래시): 법원 문 열림 → 법정 입장 ═══ -->
+<div id="splash" class="splash" role="status" aria-label="세모판 — 세상의 모든 판례">
+  <div class="splash-scene" aria-hidden="true">
+    <!-- 문 안쪽: 골드·네이비 법정 홀 -->
+    <div class="court-hall">
+      <div class="hall-window"></div>
+      <div class="hall-col c1"></div>
+      <div class="hall-col c2"></div>
+      <div class="hall-col c3"></div>
+      <div class="hall-col c4"></div>
+      <div class="hall-floor"></div>
+      <div class="hall-rays"></div>
+      <div class="hall-dust"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+      <div class="hall-brand">
+        <div class="splash-emblem hall-crest">
+          <svg viewBox="0 0 160 160" role="img" aria-label="삼각 기단 위에 선 정의의 저울"><use href="#semopanCrest"/></svg>
+        </div>
+        <h1 class="splash-name">세모<b>판</b></h1>
+        <p class="splash-slogan">세상의 모든 판례</p>
+        <p class="splash-count">세모판 수록 <b id="splashCount">전체</b></p>
+        <p class="splash-tagline">어려운 법률정보 알기쉽게 풀어드립니다</p>
+      </div>
+      <p class="splash-src">출처: 법제처 국가법령정보센터(law.go.kr) 1·2·3심 공개 판례 · 헌법재판소 결정례 · 소비자분쟁조정 결정사례 · 금융분쟁조정 결정례·사례 · 중앙행정심판위원회 행정심판재결례 · 법제처 법령해석례 · 조세심판원 결정례 · 공정거래위원회 결정문 · 개인정보분쟁조정위원회 조정사례 · 주택·상가건물 임대차분쟁조정위원회 조정사례</p>
     </div>
-    <h1 class="splash-name">세모<b>판</b></h1>
-    <p class="splash-slogan">세상의 모든 판례</p>
-    <p class="splash-count">세모판 수록 <b id="splashCount">전체</b></p>
-    <p class="splash-tagline">어려운 법률정보 알기쉽게 풀어드립니다</p>
+
+    <!-- 법원 파사드: 어두운 대리석 벽·기둥·박공 -->
+    <div class="court-facade">
+      <div class="facade-side left"><div class="marble-col"></div></div>
+      <div class="facade-side right"><div class="marble-col"></div></div>
+      <div class="facade-top">
+        <div class="pediment">
+          <svg class="pediment-crest" viewBox="0 0 160 160"><use href="#semopanCrest"/></svg>
+        </div>
+        <div class="entablature"></div>
+      </div>
+    </div>
+
+    <!-- 묵직한 양개형 법원 문 (호두나무 + 청동 + 금빛 엠블럼) -->
+    <div class="court-gate">
+      <div class="gate-frame"></div>
+      <div class="gate-lintel"></div>
+      <div class="gate-doors">
+        <div class="door door-l">
+          <div class="door-panels"><i></i><i></i><i></i></div>
+          <div class="door-studs"></div>
+          <div class="door-crest"><svg viewBox="0 0 160 160"><use href="#semopanCrest"/></svg></div>
+          <div class="door-handle"></div>
+          <div class="door-shade"></div>
+        </div>
+        <div class="door door-r">
+          <div class="door-panels"><i></i><i></i><i></i></div>
+          <div class="door-studs"></div>
+          <div class="door-crest"><svg viewBox="0 0 160 160"><use href="#semopanCrest"/></svg></div>
+          <div class="door-handle"></div>
+          <div class="door-shade"></div>
+        </div>
+        <div class="gate-bloom"></div>
+        <div class="gate-seam"></div>
+      </div>
+    </div>
   </div>
-  <p class="splash-src">출처: 법제처 국가법령정보센터(law.go.kr) 1·2·3심 공개 판례 · 헌법재판소 결정례 · 소비자분쟁조정 결정사례 · 금융분쟁조정 결정례·사례 · 중앙행정심판위원회 행정심판재결례 · 법제처 법령해석례 · 조세심판원 결정례 · 공정거래위원회 결정문 · 개인정보분쟁조정위원회 조정사례 · 주택·상가건물 임대차분쟁조정위원회 조정사례</p>
+  <button type="button" class="splash-skip" id="splashSkip" aria-label="오프닝 건너뛰기">건너뛰기 <span aria-hidden="true">›</span></button>
 </div>
-<script>/* 오프닝: 약 5초 뒤 사라지고, 누르면 바로 닫힌다 (app.js와 무관하게 동작) */
+<script>/* 오프닝: 법원 문 열림 → 법정 진입(약 2.4초), 누르거나 「건너뛰기」로 즉시 닫힌다 (app.js와 무관하게 동작) */
 (function(){
   var el=document.getElementById('splash'); if(!el) return;
   var root=document.documentElement;
   if(root.classList.contains('splash-skip')){ el.remove(); return; }
-  try{ sessionStorage.setItem('semopan_opening_v3','1'); }catch(e){}
+  try{ sessionStorage.setItem('semopan_opening_v4','1'); }catch(e){}
   root.classList.add('splash-lock');
-  var done=false;
-  function close(byTap){
-    if(done) return; done=true;
-    try{ window.dispatchEvent(new CustomEvent('semopan:splash-closed',{detail:{tap:!!byTap}})); }catch(e){}
-    el.classList.add('out');
-    setTimeout(function(){ el.remove(); root.classList.remove('splash-lock'); }, 600);
+
+  var reduced=false; try{ reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches; }catch(e){}
+  /* 타임라인(ms): 0.46초 문 열림 시작 → 1.12초 카메라 줌인 → 1.79초 페이드아웃 → 2.34초 제거 */
+  var T = reduced ? {open:0, zoom:0, leave:600, end:980} : {open:460, zoom:1120, leave:1790, end:2340};
+  var timers=[], done=false, opened=false, closed=false;
+
+  function fireOpen(tap){
+    if(opened) return; opened=true;
+    el.classList.add('is-open');
+    try{ window.dispatchEvent(new CustomEvent('semopan:doors-open',{detail:{tap:!!tap}})); }catch(e){}
   }
+  function fireClosed(tap){
+    if(closed) return; closed=true;
+    try{ window.dispatchEvent(new CustomEvent('semopan:splash-closed',{detail:{tap:!!tap}})); }catch(e){}
+  }
+  function onKey(e){ close(true); }
+  function remove(){
+    if(done) return; done=true;
+    timers.forEach(clearTimeout);
+    window.removeEventListener('keydown', onKey);
+    if(el.parentNode) el.remove();
+    root.classList.remove('splash-lock');
+  }
+  function close(byTap){
+    if(done) return;
+    timers.forEach(clearTimeout);
+    fireOpen(byTap);   /* 건너뛰기 탭도 제스처 안에서 오프닝 음성이 바로 재생되도록 */
+    fireClosed(byTap);
+    el.classList.add('out');
+    timers=[setTimeout(remove, reduced ? 180 : 320)];
+  }
+
+  timers.push(setTimeout(function(){ fireOpen(false); }, T.open));
+  if(!reduced) timers.push(setTimeout(function(){ el.classList.add('is-zooming'); }, T.zoom));
+  timers.push(setTimeout(function(){ el.classList.add('is-leaving'); fireClosed(false); }, T.leave));
+  timers.push(setTimeout(remove, T.end));
+
+  el.addEventListener('click', function(e){
+    if(e.target && e.target.closest && e.target.closest('#splashSkip')) return;
+    close(true);
+  });
+  var skip=document.getElementById('splashSkip');
+  if(skip) skip.addEventListener('click', function(e){ e.stopPropagation(); close(true); });
+  window.addEventListener('keydown', onKey);
+
+  /* 수록 건수 */
   try { fetch('data/meta.json?ts=' + Date.now()).then(function(r){ return r.json(); }).then(function(d){
     if (d && d.total) { var b = document.getElementById('splashCount'); if (b) b.textContent = Number(d.total).toLocaleString('ko-KR') + '건'; }
   }).catch(function(){}); } catch(e){}
-  el.addEventListener('click', function(){ close(true); });
-  el.addEventListener('touchstart', function(){ close(true); }, {passive:true});
-  window.addEventListener('keydown', function(){ close(true); });
-  setTimeout(function(){ close(false); }, 5000);
 })();
 </script>
 
@@ -241,7 +329,7 @@
 </nav>
 
 <div class="modal" id="modal"></div>
-<script src="app.js?v=42"></script>
+<script src="app.js?v=43"></script>
 <script src="pro.js?v=7"></script>
 </body>
 </html>
