@@ -69,6 +69,8 @@ img{display:block;max-width:100%}
 .searchbar input::placeholder{color:#6c7d98}
 .clr{width:22px;height:22px;border-radius:50%;background:rgba(255,255,255,.09);color:#cbd6e6;font-size:13px;line-height:1;display:none;place-items:center;flex:none}
 .clr.on{display:grid}
+.qgo{flex:none;height:32px;padding:0 12px;border-radius:999px;background:linear-gradient(180deg,#f8ca6b,#e0a02a);color:#201607;font-size:12.5px;font-weight:800;letter-spacing:-.01em;line-height:1;box-shadow:0 3px 10px rgba(224,160,42,.25);transition:transform .12s}
+.qgo:active{transform:scale(.96)}
 
 /* chips */
 .chips{display:flex;gap:7px;overflow-x:auto;padding:10px 16px 2px;scrollbar-width:none}
@@ -785,3 +787,14 @@ html.splash-skip #splash{display:none}
 .prob{display:inline-block;margin-left:6px;padding:2px 7px;border-radius:999px;vertical-align:middle;
   background:rgba(246,189,74,.16);border:1px solid rgba(246,189,74,.4);color:#f3d99a;
   font-size:10px;font-weight:800;line-height:1.4;letter-spacing:0;white-space:nowrap}
+
+/* ── 검색 완료 토스트 (딥 네이비 + 골드) ───────── */
+.search-toast{position:fixed;left:50%;bottom:calc(68px + env(safe-area-inset-bottom));z-index:70;
+  width:max-content;max-width:calc(100vw - 28px);padding:11px 18px;border-radius:18px;
+  background:linear-gradient(180deg,#1a2a46,#101c30);border:1px solid rgba(246,189,74,.58);
+  color:#f4f7fc;font-size:13px;font-weight:700;letter-spacing:-.01em;line-height:1.4;text-align:center;
+  word-break:keep-all;overflow-wrap:anywhere;
+  box-shadow:0 12px 30px rgba(0,0,0,.55),0 0 0 1px rgba(0,0,0,.2);
+  opacity:0;visibility:hidden;pointer-events:none;transform:translate(-50%,10px);
+  transition:opacity .28s ease,transform .28s ease,visibility .28s}
+.search-toast.on{opacity:1;visibility:visible;transform:translate(-50%,0)}

@@ -431,6 +431,40 @@ function renderFeed() {
   const more = $('#more');
   more.hidden = shown.length >= items.length;
   more.textContent = `더 보기 (${Math.max(0, items.length - shown.length)}건 남음)`;
+  return items.length;
+}
+
+/* ── 검색 완료 알림 — 엔터·검색 버튼으로 명시적으로 찾았을 때만 잠깐 띄운다 ── */
+let searchToastTimer = 0;
+function showSearchToast(q, n) {
+  const t = $('#searchToast');
+  if (!t) return;
+  t.textContent = n > 0
+    ? '✅ 「' + q + '」 검색되었습니다 (' + n.toLocaleString('ko-KR') + '건)'
+    : '「' + q + '」 검색 결과가 없습니다';
+  t.classList.remove('on');
+  void t.offsetWidth;
+  t.classList.add('on');
+  clearTimeout(searchToastTimer);
+  searchToastTimer = setTimeout(() => t.classList.remove('on'), 2500);
+}
+function runSearch() {
+  const si = $('#q');
+  const q = si.value.trim();
+  if (!q) { si.focus(); return; }
+  S.q = q; S.page = 1;
+  $('#qClear').classList.toggle('on', !!S.q);
+  const n = renderFeed();
+  showSearchToast(q, n);
+  si.blur();
+  setTimeout(() => {
+    const anchor = $('#count');
+    if (!anchor) return;
+    const st = $('.sticky');
+    const off = Math.min(st ? st.offsetHeight : 0, 240) + 8;
+    const y = anchor.getBoundingClientRect().top + window.scrollY - off;
+    window.scrollTo({ top: Math.max(0, y), behavior: 'smooth' });
+  }, 80);
 }
 function renderRail() {
   const rail = $('#rail');
@@ -1406,6 +1440,11 @@ function bind() {
     $('#qClear').classList.toggle('on', !!S.q);
     renderFeed();
   });
+  si.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); runSearch(); }
+  });
+  const qgo = $('#qGo');
+  if (qgo) qgo.addEventListener('click', runSearch);
   $('#qClear').addEventListener('click', () => {
     si.value = ''; S.q = ''; S.page = 1; $('#qClear').classList.remove('on'); renderFeed(); si.focus();
   });

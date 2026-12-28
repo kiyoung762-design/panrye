@@ -12,7 +12,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="assets/icons/icon-192.png">
 <link rel="apple-touch-icon" href="assets/icons/icon-192.png">
-<link rel="stylesheet" href="styles.css?v=32">
+<link rel="stylesheet" href="styles.css?v=33">
 <script>/* 오프닝 화면을 이미 본 세션이면 깜빡임 없이 건너뛴다 */try{var _seen=sessionStorage.getItem('semopan_opening_v5')==='1';var _force=/(^|[?&])opening=1/.test(location.search);if(_seen&&!_force)document.documentElement.className+=' splash-skip';}catch(e){}</script>
 </head>
 <body>
@@ -330,6 +330,7 @@
         <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#93a4c0" stroke-width="2.4"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
         <input id="q" type="search" placeholder="사건명·번호·상황 검색 (전세사기, 공사대금)" autocomplete="off" enterkeyhint="search">
         <button class="clr" id="qClear" aria-label="검색어 지우기">✕</button>
+        <button type="button" class="qgo" id="qGo" aria-label="검색 실행">검색</button>
       </div>
     </div>
     <div class="chips" id="catChips"></div>
@@ -417,7 +418,8 @@
 </nav>
 
 <div class="modal" id="modal"></div>
-<script src="app.js?v=44"></script>
+<div class="search-toast" id="searchToast" role="status" aria-live="polite" aria-atomic="true"></div>
+<script src="app.js?v=45"></script>
 <script src="pro.js?v=8"></script>
 </body>
 </html>
