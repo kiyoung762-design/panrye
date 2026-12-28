@@ -1,7 +1,7 @@
 /* 세모판 서비스워커
    - 앱 코드(HTML·CSS·JS·판례 목록): 네트워크 우선 → 항상 최신, 오프라인이면 캐시
    - 이미지·판례 원문 상세: 캐시 우선 → 한 번 받으면 오프라인에서도 즉시 */
-const VER = 'semopan-v40';
+const VER = 'semopan-v41';
 const SHELL = [
   './',
   'index.html',
@@ -17,6 +17,8 @@ const SHELL = [
   'assets/comics/scene_work.webp',
   'assets/comics/scene_traffic.webp',
   'assets/audio/intro_ko.mp3?v=2',
+  'assets/video/court-door.mp4',
+  'assets/video/court-door-poster.jpg',
   'assets/icons/icon-192.png',
   'assets/icons/icon-512.png'
 ];
@@ -33,8 +35,8 @@ self.addEventListener('activate', e => {
   );
 });
 
-/* 이미지·판례 원문 조각: 캐시 우선 → 한 번 연 판례는 오프라인에서도 바로 열린다 */
-const STALE_OK = /\/(assets\/comics\/|assets\/icons\/|assets\/audio\/|data\/chunks\/)/;
+/* 이미지·영상·판례 원문 조각: 캐시 우선 → 한 번 연 판례는 오프라인에서도 바로 열린다 */
+const STALE_OK = /\/(assets\/comics\/|assets\/icons\/|assets\/audio\/|assets\/video\/|data\/chunks\/)/;
 
 self.addEventListener('fetch', e => {
   const req = e.request;

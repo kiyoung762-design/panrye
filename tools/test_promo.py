@@ -70,7 +70,7 @@ try:
         R["splash_visible"] = True
         R["splash_doors"] = pg.evaluate("document.querySelectorAll('#splash .door').length")
         t0 = time.time()
-        pg.wait_for_selector("#splash", state="detached", timeout=8000)
+        pg.wait_for_selector("#splash", state="detached", timeout=15000)
         R["splash_auto_closed_ms"] = int((time.time() - t0) * 1000)
 
         pg.wait_for_selector("#list .card", timeout=30000)

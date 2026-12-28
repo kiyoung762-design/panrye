@@ -12,8 +12,8 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="assets/icons/icon-192.png">
 <link rel="apple-touch-icon" href="assets/icons/icon-192.png">
-<link rel="stylesheet" href="styles.css?v=31">
-<script>/* 오프닝 화면을 이미 본 세션이면 깜빡임 없이 건너뛴다 */try{var _seen=sessionStorage.getItem('semopan_opening_v4')==='1';var _force=/(^|[?&])opening=1/.test(location.search);if(_seen&&!_force)document.documentElement.className+=' splash-skip';}catch(e){}</script>
+<link rel="stylesheet" href="styles.css?v=32">
+<script>/* 오프닝 화면을 이미 본 세션이면 깜빡임 없이 건너뛴다 */try{var _seen=sessionStorage.getItem('semopan_opening_v5')==='1';var _force=/(^|[?&])opening=1/.test(location.search);if(_seen&&!_force)document.documentElement.className+=' splash-skip';}catch(e){}</script>
 </head>
 <body>
 
@@ -89,7 +89,7 @@
 </svg>
 
 <!-- ═══ 오프닝(스플래시): 법원 문 열림 → 법정 입장 ═══ -->
-<div id="splash" class="splash" role="status" aria-label="세모판 — 세상의 모든 판례">
+<div id="splash" class="splash splash-video-mode" role="status" aria-label="세모판 — 세상의 모든 판례">
   <div class="splash-scene" aria-hidden="true">
     <!-- 문 안쪽: 골드·네이비 법정 홀 -->
     <div class="court-hall">
@@ -107,7 +107,7 @@
         </div>
         <h1 class="splash-name">세모<b>판</b></h1>
         <p class="splash-slogan">세상의 모든 판례</p>
-        <p class="splash-count">세모판 수록 <b id="splashCount">전체</b></p>
+        <p class="splash-count">세모판 수록 <b id="splashCount" class="js-splash-count">전체</b></p>
         <p class="splash-tagline">어려운 법률정보 알기쉽게 풀어드립니다</p>
       </div>
       <p class="splash-src">출처: 법제처 국가법령정보센터(law.go.kr) 1·2·3심 공개 판례 · 헌법재판소 결정례 · 소비자분쟁조정 결정사례 · 금융분쟁조정 결정례·사례 · 중앙행정심판위원회 행정심판재결례 · 법제처 법령해석례 · 조세심판원 결정례 · 공정거래위원회 결정문 · 개인정보분쟁조정위원회 조정사례 · 주택·상가건물 임대차분쟁조정위원회 조정사례</p>
@@ -149,20 +149,44 @@
       </div>
     </div>
   </div>
+
+  <!-- 실사 법원 대문 10초 오프닝 영상 (720×1280 · 24fps · 무음 자동재생 · 첫 프레임 포스터) -->
+  <video class="splash-video" id="splashVideo" autoplay muted playsinline preload="auto"
+         poster="assets/video/court-door-poster.jpg" disablepictureinpicture
+         tabindex="-1" aria-hidden="true">
+    <source src="assets/video/court-door.mp4" type="video/mp4">
+  </video>
+  <div class="splash-vshade" aria-hidden="true"></div>
+  <!-- 마지막 3~4초에 은은하게 떠오르는 금빛 타이틀 -->
+  <div class="splash-vtitle" id="splashVTitle">
+    <div class="splash-emblem vt-crest" aria-hidden="true">
+      <svg viewBox="0 0 160 160"><use href="#semopanCrest"/></svg>
+    </div>
+    <h1 class="vt-name">세모판</h1>
+    <p class="vt-slogan">세상의 모든 판례</p>
+    <i class="vt-rule" aria-hidden="true"></i>
+    <p class="splash-count vt-count">세모판 수록 <b class="js-splash-count">124,862건</b></p>
+    <p class="vt-tagline">어려운 법률정보 알기쉽게 풀어드립니다</p>
+    <p class="vt-src">출처: 법제처 국가법령정보센터(law.go.kr) · 헌법재판소 · 소비자분쟁조정위원회 · 금융분쟁조정위원회 · 중앙행정심판위원회 · 법제처 법령해석례 · 조세심판원 · 공정거래위원회 · 개인정보분쟁조정위원회 · 임대차분쟁조정위원회</p>
+  </div>
+
   <button type="button" class="splash-skip" id="splashSkip" aria-label="오프닝 건너뛰기">건너뛰기 <span aria-hidden="true">›</span></button>
 </div>
-<script>/* 오프닝: 법원 문 열림 → 법정 진입(약 2.4초), 누르거나 「건너뛰기」로 즉시 닫힌다 (app.js와 무관하게 동작) */
+<script>/* 오프닝: 실사 법원 대문 10초 영상(문 열림 → 법정 입장 → 금빛 타이틀). 누르거나 「건너뛰기」로 즉시 닫힘.
+   영상 실패·지연 시 기존 CSS 3D 법원 문으로 폴백, prefers-reduced-motion이면 포스터 정지 화면만 (app.js와 무관하게 동작) */
 (function(){
   var el=document.getElementById('splash'); if(!el) return;
   var root=document.documentElement;
   if(root.classList.contains('splash-skip')){ el.remove(); return; }
-  try{ sessionStorage.setItem('semopan_opening_v4','1'); }catch(e){}
+  try{ sessionStorage.setItem('semopan_opening_v5','1'); }catch(e){}
   root.classList.add('splash-lock');
 
   var reduced=false; try{ reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches; }catch(e){}
-  /* 타임라인(ms): 0.46초 문 열림 시작 → 1.12초 카메라 줌인 → 1.79초 페이드아웃 → 2.34초 제거 */
-  var T = reduced ? {open:0, zoom:0, leave:600, end:980} : {open:460, zoom:1120, leave:1790, end:2340};
-  var timers=[], done=false, opened=false, closed=false;
+  /* 실사 영상 타임라인(초): 1.7초 문 열림 시작 → 5.9초 금빛 타이틀 페이드인 → 9.7초 페이드아웃 */
+  var V = { door:1.7, title:5.9, leave:9.7 };
+  /* 폴백(기존 CSS 3D 법원 문) 타임라인(ms): 0.46초 문 열림 → 1.12초 줌인 → 1.79초 페이드아웃 → 2.34초 제거 */
+  var T = { open:460, zoom:1120, leave:1790, end:2340 };
+  var timers=[], raf=0, done=false, opened=false, closed=false, mode='video';
 
   function fireOpen(tap){
     if(opened) return; opened=true;
@@ -174,26 +198,86 @@
     try{ window.dispatchEvent(new CustomEvent('semopan:splash-closed',{detail:{tap:!!tap}})); }catch(e){}
   }
   function onKey(e){ close(true); }
+  function stopLoop(){ if(raf){ cancelAnimationFrame(raf); raf=0; } }
   function remove(){
     if(done) return; done=true;
-    timers.forEach(clearTimeout);
+    timers.forEach(clearTimeout); timers=[]; stopLoop();
     window.removeEventListener('keydown', onKey);
+    var v=document.getElementById('splashVideo');
+    if(v){ try{ v.pause(); }catch(e){} }
     if(el.parentNode) el.remove();
     root.classList.remove('splash-lock');
   }
   function close(byTap){
     if(done) return;
-    timers.forEach(clearTimeout);
+    timers.forEach(clearTimeout); timers=[]; stopLoop();
     fireOpen(byTap);   /* 건너뛰기 탭도 제스처 안에서 오프닝 음성이 바로 재생되도록 */
     fireClosed(byTap);
     el.classList.add('out');
-    timers=[setTimeout(remove, reduced ? 180 : 320)];
+    timers=[setTimeout(remove, reduced ? 120 : 220)];
   }
 
-  timers.push(setTimeout(function(){ fireOpen(false); }, T.open));
-  if(!reduced) timers.push(setTimeout(function(){ el.classList.add('is-zooming'); }, T.zoom));
-  timers.push(setTimeout(function(){ el.classList.add('is-leaving'); fireClosed(false); }, T.leave));
-  timers.push(setTimeout(remove, T.end));
+  /* ── 폴백: 기존 CSS 3D 법원 문 열림 → 법정 입장 ── */
+  function startFallback(){
+    if(done || mode!=='video') return;
+    mode='fallback'; stopLoop();
+    var v=document.getElementById('splashVideo');
+    if(v){ try{ v.pause(); }catch(e){} }
+    el.classList.add('is-fallback');
+    timers.push(setTimeout(function(){ fireOpen(false); }, T.open));
+    timers.push(setTimeout(function(){ el.classList.add('is-zooming'); }, T.zoom));
+    timers.push(setTimeout(function(){ el.classList.add('is-leaving'); fireClosed(false); }, T.leave));
+    timers.push(setTimeout(remove, T.end));
+  }
+
+  var video=document.getElementById('splashVideo');
+  if(reduced){
+    /* 움직임 최소화: 영상은 재생하지 않고 포스터 + 타이틀 정지 화면만, 짧게 닫는다 */
+    el.classList.add('is-reduced','show-title');
+    fireOpen(false);
+    timers.push(setTimeout(function(){ el.classList.add('is-leaving'); fireClosed(false); }, 850));
+    timers.push(setTimeout(remove, 1150));
+  } else if(!video){
+    startFallback();
+  } else {
+    var started=false;
+    function endVideo(){
+      if(done || mode!=='video') return;
+      stopLoop();
+      el.classList.add('is-leaving'); fireClosed(false);
+      timers.push(setTimeout(remove, 620));
+    }
+    function tick(){
+      raf=0;
+      if(done || mode!=='video') return;
+      var ct = video.currentTime || 0;
+      if(!opened && ct >= V.door) fireOpen(false);
+      if(ct >= V.title) el.classList.add('show-title');
+      if(ct >= V.leave || video.ended){ endVideo(); return; }
+      raf=requestAnimationFrame(tick);
+    }
+    function begin(){
+      if(started || done) return; started=true;
+      video.muted=true;
+      var p;
+      try{ p=video.play(); }catch(e){ startFallback(); return; }
+      var kick=function(){ if(!raf && mode==='video' && !done) raf=requestAnimationFrame(tick); };
+      if(p && typeof p.then==='function') p.then(kick).catch(function(){ startFallback(); });
+      else kick();
+      /* 첫 장면조차 3.2초 안에 그리지 못하면 네트워크 지연으로 보고 3D 문으로 폴백 */
+      timers.push(setTimeout(function(){
+        if(mode!=='video' || done) return;
+        if(video.readyState < 2 || ((video.currentTime||0) < 0.05 && !video.ended)) startFallback();
+      }, 3200));
+      /* 재생이 중간에 멈춰도 13초가 지나면 닫는다 */
+      timers.push(setTimeout(endVideo, 13000));
+    }
+    video.addEventListener('error', startFallback);
+    video.addEventListener('ended', endVideo);
+    var srcEl=video.querySelector('source');
+    if(srcEl) srcEl.addEventListener('error', startFallback);
+    begin();
+  }
 
   el.addEventListener('click', function(e){
     if(e.target && e.target.closest && e.target.closest('#splashSkip')) return;
@@ -205,7 +289,11 @@
 
   /* 수록 건수 */
   try { fetch('data/meta.json?ts=' + Date.now()).then(function(r){ return r.json(); }).then(function(d){
-    if (d && d.total) { var b = document.getElementById('splashCount'); if (b) b.textContent = Number(d.total).toLocaleString('ko-KR') + '건'; }
+    if (d && d.total) {
+      var txt = Number(d.total).toLocaleString('ko-KR') + '건';
+      var list = document.querySelectorAll('#splash .js-splash-count');
+      for (var i=0;i<list.length;i++) list[i].textContent = txt;
+    }
   }).catch(function(){}); } catch(e){}
 })();
 </script>
