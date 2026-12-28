@@ -467,7 +467,7 @@ function renderRail() {
    · 72시간 종료: 「🔒 PRO 맛보기 종료」 잠금 카드 + PRO 구독 안내 모달로 유도 */
 function proTeaserState() {
   try { if (window.SEMOPRO && SEMOPRO.teaserState) return SEMOPRO.teaserState(); } catch (e) {}
-  return { enabled: false, sub: false, active: false, expired: false, locked: false,
+  return { enabled: false, sub: false, active: false, expired: false, promo: false, locked: false,
            comicFree: true, comicLocked: false, proLocked: false, dayNum: 1, daysLeft: 0, totalDays: 3 };
 }
 function totalCountTxt() {
@@ -485,6 +485,12 @@ let LAST_LOCKED = null;
 function renderTeaserUI() {
   const st = proTeaserState();
   const locked = !!(st.enabled && st.comicLocked);
+  /* 🎁 홍보·테스트 기간 전체 무료 오픈(PROMO_FREE_OPEN) — 구독 UI를 모두 숨긴다:
+     헤더 💎 PRO 버튼 · 「🔒 PRO 전용」 배지 · 상한/하단 체험 배너(아래 !st.enabled 분기) · 변론 도우미 잠금 카드 */
+  const promo = !!st.promo;
+  const proBtn = $('#proBtn');
+  if (proBtn) proBtn.hidden = promo;
+  $$('.prob').forEach(el => { el.hidden = promo; });
   const bar = $('#teaserBar'), foot = $('#teaserFoot');
   if (bar) {
     if (!st.enabled) { bar.hidden = true; }

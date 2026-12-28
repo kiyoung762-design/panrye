@@ -35,6 +35,13 @@
     PRICE_YEARLY: 25000,          // 연 구독료(원) — 월 2,500원 × 10개월(2개월 무료)
     PRODUCT_NAME: "세모판 PRO",
     TRIAL_HOURS: 0,               // 옛 '3일 완전 무료 체험' — 비활성(0). 이제 3일 맛보기(TEASER_*)로 대신한다.
+
+    // 🎁 홍보·테스트 기간 전체 무료 오픈 스위치 (2026-12-28)
+    //   true  : 구독 안내(3일 체험 배너·헤더 💎 PRO 버튼·잠금 카드·구독 모달)를 모두 숨기고
+    //           만화 컷·3줄 요약·판례 원문 전문·내 사건 변론 도우미를 100% 무료로 연다.
+    //   false : 한 줄만 바꾸면 기존 「3일 무료 체험 + PRO」 모드로 그대로 복귀한다(로직은 아래에 그대로 보존).
+    PROMO_FREE_OPEN: true,
+
     BILLING_CYCLE_DAYS: 30,
 
     // 만화 3일 무료 체험 → PRO 구독 유도 퍼널 (2026-12-22)
@@ -113,6 +120,16 @@
   }
   function isSubscribed() { return !!(doc && doc.status === "active"); }
   function teaserState() {
+    /* 🎁 홍보·테스트 기간 — 구독·3일 체험 로직은 그대로 두고 결과만 '전체 무료 오픈'으로 덮어쓴다.
+       체험 시계(localStorage.semopan_teaser_v1)는 시작하지 않는다 → 나중에 되돌리면 첫 방문부터 3일. */
+    if (CONFIG.PROMO_FREE_OPEN) {
+      return {
+        enabled: false, sub: false, active: false, expired: false, promo: true,
+        dayNum: 1, daysLeft: 0, totalDays: CONFIG.TEASER_DAYS,
+        startAt: 0, endAt: 0, leftMs: 0,
+        comicFree: true, comicLocked: false, proLocked: false, locked: false
+      };
+    }
     teaserLoad();
     var enabled = CONFIG.TEASER_ENABLED;
     var endAt = teaser.startAt + CONFIG.TEASER_DAYS * 86400000;
@@ -122,7 +139,7 @@
     var sub = isSubscribed();
     var dayNum = Math.min(CONFIG.TEASER_DAYS, Math.max(1, Math.floor((now() - teaser.startAt) / 86400000) + 1));
     return {
-      enabled: enabled, sub: sub, active: active, expired: expired,
+      enabled: enabled, sub: sub, active: active, expired: expired, promo: false,
       dayNum: dayNum, daysLeft: active ? Math.max(1, Math.ceil(leftMs / 86400000)) : 0, totalDays: CONFIG.TEASER_DAYS,
       startAt: teaser.startAt, endAt: endAt, leftMs: Math.max(0, leftMs),
       /* 만화 컷·양쪽 말풍선·3줄 요약: 체험 3일 동안 무제한 무료, 종료 뒤에는 PRO 전용 */
@@ -136,6 +153,7 @@
   /* 판례 상세 열기 — { full: 원문 전문 공개(PRO), comic: 만화·3줄 요약 공개, reason } */
   function teaserRead(id) {
     var st = teaserState();
+    if (st.promo) return { full: true, comic: true, reason: "promo", state: st };
     if (st.sub) return { full: true, comic: true, reason: "sub", state: st };
     if (!st.enabled) return { full: true, comic: true, reason: "off", state: st };
     if (st.expired) return { full: false, comic: false, reason: "expired", state: st };
@@ -145,6 +163,7 @@
   /* 변론 도우미 — 체험 중에도 PRO 유료 전용 */
   function teaserChat() {
     var st = teaserState();
+    if (st.promo) return { full: true, reason: "promo", state: st };
     if (st.sub) return { full: true, reason: "sub", state: st };
     if (!st.enabled) return { full: true, reason: "off", state: st };
     return { full: false, reason: st.expired ? "expired" : "proonly", state: st };
@@ -576,7 +595,7 @@
   /* ── 시작 ───────────────────────────────────────────────────────────── */
   function init() {
     injectCSS();
-    teaserLoad();
+    if (!CONFIG.PROMO_FREE_OPEN) teaserLoad();   // 홍보·테스트 기간에는 3일 체험 시계를 시작하지 않는다
     handleRedirect();
     loadMetaTotal();
     window.addEventListener("semototal", function () { if (overlay) render(); });
