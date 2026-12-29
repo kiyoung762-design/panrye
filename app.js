@@ -1625,11 +1625,132 @@ function initIntroSound() {
   });
 }
 
+/* ── 첫 진입 특수기능 소개 슬라이드 배너 (4장) ───────────
+   · 4.5초마다 자동 넘김 — 손가락으로 누르고 있는 동안·탭이 가려진 동안·모달이 열린 동안 멈춤
+   · prefers-reduced-motion 이면 자동 넘김 없음 (스와이프·점 클릭은 그대로)
+   · ✕ 닫기 → localStorage semopan_feature_banner_dismissed_v1 = '1' (이 기기에서 다시 안 보임)
+   · 주소에 ?banner=1 이 있으면 닫은 기기에서도 다시 보여 준다 */
+const FB_KEY = 'semopan_feature_banner_dismissed_v1';
+const FB_MS = 4500;
+let fbTimer = 0, fbIdx = 0, fbHold = false, fbScrollT = 0;
+function fbReduced() {
+  try { return window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; }
+}
+function fbSetActive(i) {
+  const dots = $$('#fbDots .fb-dot');
+  fbIdx = Math.max(0, Math.min(dots.length - 1, i));
+  dots.forEach((d, n) => {
+    d.classList.toggle('on', n === fbIdx);
+    if (n === fbIdx) d.setAttribute('aria-current', 'true'); else d.removeAttribute('aria-current');
+  });
+}
+function fbStopAuto() { clearTimeout(fbTimer); fbTimer = 0; }
+function fbSchedule() {
+  fbStopAuto();
+  const b = $('#fbanner');
+  if (!b || fbHold || fbReduced() || document.documentElement.classList.contains('banner-skip')) return;
+  fbTimer = setTimeout(() => {
+    if (fbHold || fbReduced()) return;
+    const feed = $('#view-feed');
+    const modal = $('#modal');
+    /* 홈이 가려졌거나(변론 도우미 탭) 상세 모달이 열려 있으면 넘기지 않고 다음 틱을 기다린다 */
+    if (document.hidden || (feed && feed.hidden) || (modal && modal.classList.contains('on'))) { fbSchedule(); return; }
+    fbGo(fbIdx + 1);
+    fbSchedule();
+  }, FB_MS);
+}
+function fbGo(i, instant) {
+  const tr = $('#fbTrack'); if (!tr || !tr.clientWidth) return;
+  const n = $$('.fb-slide', tr).length || 1;
+  const k = ((i % n) + n) % n;
+  const left = k * tr.clientWidth;
+  fbSetActive(k);
+  try { tr.scrollTo({ left: left, behavior: (instant || fbReduced()) ? 'auto' : 'smooth' }); }
+  catch (e) { tr.scrollLeft = left; }
+}
+function fbOnScroll() {
+  clearTimeout(fbScrollT);
+  fbScrollT = setTimeout(() => {
+    const tr = $('#fbTrack'); if (!tr || !tr.clientWidth) return;
+    fbSetActive(Math.round(tr.scrollLeft / tr.clientWidth));
+    fbSchedule();          /* 스와이프·점으로 옮긴 뒤 4.5초를 다시 센다 */
+  }, 140);
+}
+function fbFlash(el, cls, ms) {
+  if (!el) return;
+  el.classList.add(cls);
+  setTimeout(() => el.classList.remove(cls), ms || 1400);
+}
+function fbAct(kind) {
+  if (kind === 'search') {
+    /* ① 검색 — 홈 맨 위로 올라가 검색창에 포커스 (모바일 키보드 열립니다) */
+    const q = $('#q');
+    window.scrollTo({ top: 0, behavior: fbReduced() ? 'auto' : 'smooth' });
+    if (q) { try { q.focus({ preventScroll: true }); } catch (e) { q.focus(); } }
+    fbFlash($('.searchbar'), 'fb-flash', 1400);
+  } else if (kind === 'comic') {
+    /* ② 만화로 보는 판례 — 고정 검색줄 아래로 만화 레일 제목이 딱 보이게 스크롤 */
+    const sec = $('#view-feed .sect');
+    const secEl = sec || $('#rail');
+    if (!secEl) return;
+    const st = $('.sticky');
+    const off = Math.min(st ? st.offsetHeight : 0, 240) + 10;
+    const y = secEl.getBoundingClientRect().top + window.scrollY - off;
+    window.scrollTo({ top: Math.max(0, y), behavior: fbReduced() ? 'auto' : 'smooth' });
+    fbFlash(sec, 'fb-hl', 1500);
+  } else if (kind === 'chat') {
+    /* ③ 대화형 변론 도우미 — 변론 도우미 탭으로 이동 (잠금 상태면 탭바와 똑같이 구독 안내) */
+    setView('chat');
+    const st = proTeaserState();
+    if (st.enabled && !st.sub) openPro(st.expired ? 'expired' : 'proonly');
+    const ci = $('#chatInput');
+    if (ci) setTimeout(() => { try { ci.focus({ preventScroll: true }); } catch (e) {} }, 140);
+  } else if (kind === 'raw') {
+    /* ④ 원문·핵심 쟁점 한눈에 — 실제 대표 판례 상세(핵심 쟁점 · 원문 금빛 강조)를 바로 연다 */
+    const it = (S.featured && S.featured[0]) || S.all[0];
+    if (!it) return;
+    openModal(it.id);
+  }
+}
+function fbDismiss(save) {
+  document.documentElement.classList.add('banner-skip');
+  const b = $('#fbanner'); if (b) b.hidden = true;
+  fbStopAuto();
+  if (save) { try { localStorage.setItem(FB_KEY, '1'); } catch (e) {} }
+}
+function initFeatureBanner() {
+  const b = $('#fbanner'), tr = $('#fbTrack');
+  if (!b || !tr) return;
+  if (document.documentElement.classList.contains('banner-skip')) { b.hidden = true; return; }
+  $$('.fb-slide', tr).forEach(s => s.addEventListener('click', () => fbAct(s.dataset.fb)));
+  $$('#fbDots .fb-dot').forEach((d, n) => d.addEventListener('click', () => { fbGo(n); fbSchedule(); }));
+  const cl = $('#fbClose');
+  if (cl) cl.addEventListener('click', e => { e.stopPropagation(); fbDismiss(true); });
+  tr.addEventListener('scroll', fbOnScroll, { passive: true });
+  tr.addEventListener('pointerdown', () => { fbHold = true; fbStopAuto(); });
+  ['pointerup', 'pointercancel'].forEach(ev => window.addEventListener(ev, () => {
+    if (fbHold) { fbHold = false; fbSchedule(); }
+  }));
+  document.addEventListener('visibilitychange', () => { if (document.hidden) fbStopAuto(); else fbSchedule(); });
+  window.addEventListener('resize', () => { if (!$('#view-feed').hidden) fbGo(fbIdx, true); });
+  try {
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+    if (mq.addEventListener) mq.addEventListener('change', fbSchedule);
+  } catch (e) {}
+  window.addEventListener('semototal', ev => {
+    const n = ev && ev.detail; if (!n) return;
+    $$('.js-fb-total').forEach(el => { el.textContent = Number(n).toLocaleString('ko-KR'); });
+  });
+  fbSetActive(0);
+  fbSchedule();
+}
+
 /* ── 시작 ─────────────────────────────── */
 load().catch(err => {
   $('#list').innerHTML = `<div class="empty"><b>판례 데이터를 불러오지 못했습니다</b>${esc(err.message)}</div>`;
 });
 bind();
+initFeatureBanner();
 initIntroSound();
 /* 첫 화면이 그려진 뒤 잠시 뒤에 방문자 수를 불러온다 — 페이지 이동으로 요청이 중간에 끊기지 않게 */
 (function scheduleTodayVisitors() {

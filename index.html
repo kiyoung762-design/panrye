@@ -12,8 +12,8 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="assets/icons/icon-192.png">
 <link rel="apple-touch-icon" href="assets/icons/icon-192.png">
-<link rel="stylesheet" href="styles.css?v=33">
-<script>/* 오프닝 화면을 이미 본 세션이면 깜빡임 없이 건너뛴다 */try{var _seen=sessionStorage.getItem('semopan_opening_v5')==='1';var _force=/(^|[?&])opening=1/.test(location.search);if(_seen&&!_force)document.documentElement.className+=' splash-skip';}catch(e){}</script>
+<link rel="stylesheet" href="styles.css?v=34">
+<script>/* 오프닝 화면을 이미 본 세션이면 깜빡임 없이 건너뛴다 · 특수기능 배너를 닫은 기기면 깜빡임 없이 숨긴다(?banner=1이면 다시 보여 준다) */try{var _seen=sessionStorage.getItem('semopan_opening_v5')==='1';var _force=/(^|[?&])opening=1/.test(location.search);if(_seen&&!_force)document.documentElement.className+=' splash-skip';}catch(e){}try{var _fbOff=localStorage.getItem('semopan_feature_banner_dismissed_v1')==='1';var _fbOn=/(^|[?&])banner=1/.test(location.search);if(_fbOff&&!_fbOn)document.documentElement.className+=' banner-skip';}catch(e){}</script>
 </head>
 <body>
 
@@ -324,6 +324,55 @@
 
 <!-- ═══ 판례 찾기 ═══ -->
 <div id="view-feed" class="view">
+  <!-- ═══ 첫 진입 특수기능 소개 슬라이드 배너 (4장 · 4.5초 자동 · 스와이프/점 · ✕ 닫기 기억 · ?banner=1 재노출) ═══ -->
+  <div class="wrap fbnwrap">
+    <section class="fbanner" id="fbanner" aria-roledescription="carousel" aria-label="세모판 특수기능 안내">
+      <div class="fb-view">
+        <div class="fb-track" id="fbTrack">
+          <button type="button" class="fb-slide" data-fb="search" aria-label="판례 124,862건 검색 — 검색창으로 이동">
+            <span class="fb-ico" aria-hidden="true">🔍</span>
+            <span class="fb-tx">
+              <span class="fb-title">판례 <span class="fb-num js-fb-total">124,862</span>건 검색</span>
+              <span class="fb-desc">대법원 1·2·3심 · 헌재결정 · 분쟁조정 · 행정심판까지 한 번에</span>
+            </span>
+            <span class="fb-go" aria-hidden="true">›</span>
+          </button>
+          <button type="button" class="fb-slide" data-fb="comic" aria-label="어려운 판례, 만화 컷으로 — 만화로 보는 판례로 이동">
+            <span class="fb-ico" aria-hidden="true">🎨</span>
+            <span class="fb-tx">
+              <span class="fb-title">어려운 판례, 만화 컷으로</span>
+              <span class="fb-desc">양쪽 다툼 말풍선 + 쉬운 3줄 요약으로 한눈에</span>
+            </span>
+            <span class="fb-go" aria-hidden="true">›</span>
+          </button>
+          <button type="button" class="fb-slide" data-fb="chat" aria-label="대화형 변론 도우미 — 변론 도우미로 이동">
+            <span class="fb-ico" aria-hidden="true">⚖️</span>
+            <span class="fb-tx">
+              <span class="fb-title">대화형 변론 도우미</span>
+              <span class="fb-desc">유리한 주장 · 반박 · 증거 · 서식까지 한 번에</span>
+            </span>
+            <span class="fb-go" aria-hidden="true">›</span>
+          </button>
+          <button type="button" class="fb-slide" data-fb="raw" aria-label="원문·핵심 쟁점 한눈에 — 대표 판례 상세 열기">
+            <span class="fb-ico" aria-hidden="true">📄</span>
+            <span class="fb-tx">
+              <span class="fb-title">원문·핵심 쟁점 한눈에</span>
+              <span class="fb-desc">판결문 원문 · 핵심 쟁점을 금빛으로 강조</span>
+            </span>
+            <span class="fb-go" aria-hidden="true">›</span>
+          </button>
+        </div>
+      </div>
+      <div class="fb-dots" id="fbDots" aria-label="기능 슬라이드 선택">
+        <button type="button" class="fb-dot on" aria-label="1번째 기능: 판례 검색" aria-current="true"></button>
+        <button type="button" class="fb-dot" aria-label="2번째 기능: 만화로 보는 판례"></button>
+        <button type="button" class="fb-dot" aria-label="3번째 기능: 변론 도우미"></button>
+        <button type="button" class="fb-dot" aria-label="4번째 기능: 원문·핵심 쟁점"></button>
+      </div>
+      <button type="button" class="fb-close" id="fbClose" aria-label="특수기능 배너 닫기">✕</button>
+    </section>
+  </div>
+
   <div class="sticky">
     <div class="wrap">
       <div class="searchbar">
@@ -419,7 +468,7 @@
 
 <div class="modal" id="modal"></div>
 <div class="search-toast" id="searchToast" role="status" aria-live="polite" aria-atomic="true"></div>
-<script src="app.js?v=45"></script>
+<script src="app.js?v=46"></script>
 <script src="pro.js?v=8"></script>
 </body>
 </html>
