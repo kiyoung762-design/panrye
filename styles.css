@@ -870,16 +870,18 @@ html.banner-skip .fbanner,.fbanner[hidden]{display:none !important}
 }
 
 /* ══════════════════════════════════════════════════════════════════
-   v44 — 금박 천칭·법전 문장 회전 아우라 + 다크 마호가니 법전 톤
+   v44 — 금박 천칭·법전 문장 아우라 + 다크 마호가니 법전 톤
+   v46 — 메인(홈·목록·검색·상세)은 회전 완전 정지 + 은은한 정지 금박 워터마크
+         (표지 #splash만 회전 아우라 유지)
    ══════════════════════════════════════════════════════════════════ */
 
-/* ── 회전 아우라 (배경 레이어 · 가림 0) ─────────────────────── */
+/* ── 아우라 (배경 레이어 · 가림 0) ─────────────────────── */
 .v44-aura{pointer-events:none;overflow:hidden;contain:layout paint style}
-.v44-aura-home{position:fixed;inset:0;z-index:0;--v44-cy:236px;--v44-ring:min(150vw,600px)}
+.v44-aura-home{position:fixed;inset:0;z-index:0;--v44-cy:236px;--v44-ring:min(150vw,600px);opacity:.07}
 .v44-aura-splash{position:absolute;inset:0;z-index:2;opacity:0;transition:opacity .95s cubic-bezier(.22,.7,.3,1);--v44-cy:50%;--v44-ring:min(150vw,600px)}
 .splash.show-title .v44-aura-splash{opacity:1}
 .splash.is-fallback .v44-aura-splash{display:none}
-.v44-aura-sheet{position:absolute;inset:0;z-index:0;--v44-cy:176px;--v44-ring:min(118vw,500px);opacity:.88}
+.v44-aura-sheet{position:absolute;inset:0;z-index:0;--v44-cy:176px;--v44-ring:min(118vw,500px);opacity:.06}
 .v44-aura .v44-stage{position:absolute;left:50%;top:var(--v44-cy,236px);width:var(--v44-ring,min(150vw,600px));height:var(--v44-ring,min(150vw,600px));transform:translate(-50%,-50%)}
 .v44-aura .v44-rot{position:absolute;inset:0;will-change:transform}
 .v44-aura .v44-rot svg{display:block;width:100%;height:100%;overflow:visible}
@@ -891,6 +893,15 @@ html.banner-skip .fbanner,.fbanner[hidden]{display:none !important}
 .v44-aura-splash .v44-glow{background:radial-gradient(50% 44% at 50% 50%, rgba(8,5,3,.66) 0%, rgba(8,5,3,.40) 44%, rgba(8,5,3,0) 74%)}
 .v44-aura-sheet .v44-glow{background:radial-gradient(62% 26% at 50% 4%, rgba(255,196,110,.11) 0%, rgba(255,196,110,0) 72%)}
 @media (prefers-reduced-motion:reduce){.v44-aura .v44-rot{animation:none !important}}
+
+/* ── v46 — 메인 화면 정지 워터마크 (돌아가는 효과 0) ───────────────
+   홈·목록·검색·상세: 회전 애니메이션 완전 정지 + 컨테이너 opacity 0.06~0.07의
+   은은한 금박 천칭·법전 워터마크만 남긴다. 표지(#splash)는 v44 회전 그대로. */
+.v44-aura-home .v44-rot,.v44-aura-sheet .v44-rot{animation:none !important;will-change:auto}
+.v44-aura-home .v44-rot-a,.v44-aura-sheet .v44-rot-a{transform:rotate(-7deg)}
+.v44-aura-home .v44-rot-b,.v44-aura-sheet .v44-rot-b{transform:rotate(5deg)}
+.v44-aura-home .v44-glow,.v44-aura-sheet .v44-glow{display:none}
+.v44-aura-home .v44-rot svg [opacity],.v44-aura-sheet .v44-rot svg [opacity]{opacity:1}
 
 /* 본문은 아우라(z-index 0) 위에 */
 .top,#view-feed,#view-chat,.appfoot{position:relative;z-index:1}
