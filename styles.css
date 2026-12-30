@@ -114,6 +114,8 @@ img{display:block;max-width:100%}
 .bub.a::after{left:10px;bottom:-11px;border-top-color:#fffdf7}
 .bub.b{right:7px;bottom:7px;border-bottom-right-radius:4px;background:#fdf3df}
 .bub.b::after{right:10px;bottom:-11px;border-top-color:#fdf3df}
+/* 두 번째 말풍선이 없는 사건(사건 원문에서 뽑은 사실관계 한 줄만)은 넓게 */
+.bub.a.solo{max-width:86%}
 .comiccard .txt{padding:10px 12px 12px}
 .comiccard .cat{display:inline-block;font-size:10.5px;color:var(--gold);font-weight:800;letter-spacing:.01em;background:none;padding:0}
 .comiccard .nm{font-size:13.5px;font-weight:750;margin:3px 0 3px;line-height:1.34;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
@@ -192,6 +194,7 @@ img{display:block;max-width:100%}
 .comic{position:relative;border-radius:14px;overflow:hidden;margin:14px 0 4px;border:1px solid var(--line);aspect-ratio:16/9}
 .comic img{width:100%;height:100%;object-fit:cover}
 .comic .bub{font-size:11.5px;max-width:64%;-webkit-line-clamp:4}
+.comic .bub.a.solo{max-width:88%}
 .comic .badge-comic{position:absolute;left:8px;bottom:8px;background:rgba(27,20,17,.8);color:var(--gold);
   font-size:10px;font-weight:800;padding:3px 8px;border-radius:99px;border:1px solid rgba(246,189,74,.3)}
 .bigv{display:flex;align-items:center;gap:10px;margin:16px 0 4px;padding:12px 14px;border-radius:13px;

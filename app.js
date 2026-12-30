@@ -120,7 +120,7 @@ function srcTags(it) {
     (it.pipc ? '<span class="pipc-tag">개인정보 조정</span>' : '') + itag;
 }
 
-const DATA_VER = '20261224-v7';
+const DATA_VER = '20261230-v45';
 const CATNM = {};
 CATS.forEach(([k, n]) => { CATNM[k] = n; });
 /* 판결 이름 → 색 그룹 (도구 build.py 의 VGROUP 과 같다) */
@@ -195,7 +195,68 @@ const fmtDate = (d) => {
   m = s2.match(/(\d{4})\.\s*(\d{1,2})\.\s*(\d{1,2})/);
   return m ? `${m[1]}. ${+m[2]}. ${+m[3]}.` : s2;
 };
-const sceneOf = (it) => `assets/comics/scene_${SCENE[it.cat] || 'court'}.webp`;
+/* 만화 배경 — 분야 이름이 아니라 사건 내용에 맞는 그림만 고른다(사실 우선).
+   교통사고→차량 사고 · 산업재해→현장 사고 · 돈이 오간 사건→돈·계약 · 그 밖에는 법정. */
+const SCENE_RULES = [
+  [/(교통사고|음주운전|뺑소니|도주차량|도주치상|교통사고처리|자동차손해|과실비율|신호위반|횡단보도|어린이보호구역)/, 'traffic'],
+  [/(산업재해|업무상재해|중대재해|산업안전|산재|과로사|직업병|공무상재해)/, 'work'],
+  [/(대여금|차용금|차용증|약정금|매매대금|공사대금|보증금|임대차|손해배상|사기|횡령|배임|보험금|분양|임금|퇴직금|물품대금|구상금|부당이득|대출|유사수신|어음|수표|채무|채권|정산|투자금|분쟁조정|조정결정|과징금|과태료|부과처분|취득세|양도소득세|법인세|부가가치세|종합소득세|상속세|증여세|재산세|종합부동산세|관세)/, 'money']
+];
+function sceneOf(it) {
+  if (!it._scene) {
+    const n = it.name || '', t = n + ' ' + (it.kw || '');
+    let sc = 'court';
+    /* 차량 사고·현장 재해 그림은 사건명이 확실할 때만. 의료 사건에는 현장 그림 금지. */
+    if (SCENE_RULES[0][0].test(n)) sc = 'traffic';
+    else if (SCENE_RULES[1][0].test(n)) sc = 'work';
+    else if (!/의료|병원|진료|수술|의사|약사|보건|의료사고|손해배상\(의\)/.test(n) && SCENE_RULES[2][0].test(t)) sc = 'money';
+    it._scene = `assets/comics/scene_${sc}.webp`;
+  }
+  return it._scene;
+}
+/* ── 만화 말풍선 (2026-12-30 v45, 사실 우선) ──────────────
+   v44 까지는 분야·사건명 키워드 템플릿 대화(disputes.py)를 모든 사건에 붙여,
+   '석유사업법위반'에 교통사고 대화, '상표 거절사정'에 '신청을 거절만…' 같은
+   만화↔본문 불일치가 났다. 이제
+   · 손으로 검수한 CURATED_COMICS 6건만 양쪽 다툼 대화를 보여 주고
+   · 나머지 사건은 그 사건의 '쉬운 3줄 요약'에서만 뽑은 사실관계 한 줄을 위 말풍선에 넣는다
+     (요약 1줄이 분야 빈 문장이면 2줄의 쟁점을 ‘쟁점: …’으로). 지어낸 대화는 쓰지 않는다. */
+const CURATED_COMICS = {
+  '614389': ['빈대가 득실거리는 고시텔을 숨기고 권리금 1억을 받았어요', '빈대가 그렇게 심한 줄은 정말 몰랐어요'],
+  '241771': ['돈을 빌려주고 갚으라고 했더니 다른 빚 갚은 거래요', '그 돈은 예전에 빌린 다른 빚을 갚은 거예요'],
+  '622955': ['협력업체 근로자가 현장에서 숨졌는데 책임을 피해요', '현장 지휘와 관리는 우리가 맡지 않았어요'],
+  '620367': ['유턴하던 차가 보행자를 들이받아 다치게 했어요', '거긴 보도가 아니어서 제 잘못이 아니에요'],
+  '630219': ['27년 동안 소방관으로 일했는데 병을 재해로 안 봐줘요', '소방 업무와 관련 있다는 증거가 없어요'],
+  '626207': ['거짓 신고로 저를 범인으로 몰아 놓고 있어요', '그냥 사실이라고 믿어서 신고했을 뿐이에요']
+};
+function isTmplLine1(s) {
+  return /다툰 사건입니다\.?$/.test(s) || /다투다가 재판까지 간 사안/.test(s) ||
+    s === '말다툼이 몸싸움으로 번져 폭행 사건이 됐어요' || s === '관공서 처분이 부당하다며 소송을 냈어요';
+}
+function captionOf(d) {
+  const sm = d.summary || [];
+  const s0 = String(sm[0] || '').trim();
+  const s1 = String(sm[1] || '').trim();
+  let txt = '';
+  if (s0 && !isTmplLine1(s0)) txt = s0;
+  else {
+    let t = s1.replace(/^.{0,24}?(따진 것은|따진 점은)\s+/, '').trim().replace(/[. ]+$/, '');
+    if (!t) t = String(d.key_point || '').trim().replace(/[. ]+$/, '');
+    txt = t ? ('쟁점: ' + t) : '';
+  }
+  if (txt.length > 92) {
+    let cut = txt.slice(0, 90);
+    const sp = cut.lastIndexOf(' ');
+    if (sp >= 60) cut = cut.slice(0, sp);
+    txt = cut.replace(/[ ,·]+$/, '') + '…';
+  }
+  return txt;
+}
+function comicPair(d, id) {
+  const cur = CURATED_COMICS[String(id)];
+  if (cur) return cur;
+  return [captionOf(d), ''];
+}
 const badge = (it) => `<span class="badge ${VCLS[it.vgroup] || 'b-etc'}">${esc(it.verdict)}</span>`;
 
 /* ── 데이터 ───────────────────────────── */
@@ -237,6 +298,10 @@ function rowToItem(row, d) {
     snip: row[8] || '',
     /* 검색 꼬리표는 번호로만 저장돼 있다 → 여기서 낱말로 편다 */
     kw: String(row[9] || '').split(' ').filter(Boolean).map(i => TAGDICT[+i] || '').join(' '),
+    nl: String(row[2] || '').toLowerCase(),
+    cl: String(row[5] || '').toLowerCase(),
+    sl: String(row[8] || '').toLowerCase(),
+    kl: String(row[9] || '').split(' ').filter(Boolean).map(i => TAGDICT[+i] || '').join(' ').toLowerCase(),
     kind: (d.kinds && d.kinds[id]) || (cc ? '결정' : (kca ? '조정결정' : (fss ? '조정결정' : (adm ? '행정심판' : (expc ? '법령해석례' : '판결'))))),
     cc: cc,
     kca: kca,
@@ -368,24 +433,78 @@ function hitToken(hay, t) {
   }
   return false;
 }
-function matchQ(it, q) {
-  if (!q) return true;
-  const tk = tokens(q);
-  if (!tk.length) return true;
+/* ── 검색 랭킹 — 사건명(제목) 일치를 최우선으로 ─────────────
+   예전에는 가중치 없이 인덱스 순서대로 보여 줘서, '사기'를 찾으면 제목에 '사기'가 없는
+   법령해석례·조세심판(꼬리표·본문에 우연히 '사기'가 든 것)이 먼저 떴다.
+   이제는 ①사건명 완전일치 ②사건명 낱말일치 ③사건명 포함 ④사건번호·한줄요약·꼬리표 순으로
+   점수를 매겨 높은 순(같은 점수면 최신순)으로 보여 준다. */
+function hayOf(it) {
+  if (it._hay) return it._hay;
   const ct = String(it.court || '');
   const ctFull = ct.replace(/지법/g, '지방법원').replace(/고법/g, '고등법원').replace(/행법/g, '행정법원');
   const ins = instOf(it);
   const insKw = ins === '1' ? ' 1심 제1심 지방법원' : (ins === '2' ? ' 2심 제2심 고등법원 항소심' : (ins === '3' ? ' 3심 제3심 대법원 상고심' : ''));
-  const hay = (it.name + ' ' + it.case_no + ' ' + it.snip + ' ' + it.kw + ' ' + it.catnm + ' ' + it.court + ' ' + ctFull + insKw + (it.cc ? ' 헌재 헌법재판소 헌재결정 헌법재판소 결정례' : '') + (it.kca ? ' 소비자분쟁조정 소비자원 한국소비자원 분쟁조정 결정사례 조정결정' : '') + (it.fss ? ' 금융감독원 금융분쟁조정 금융분쟁 조정결정 결정례 분쟁조정사례 금감원' : '') + (it.adm ? ' 행정심판 행정심판재결례 재결례 중앙행정심판위원회 국민권익위원회 재결' : '') + (it.expc ? ' 법령해석례 법제처 해석례 법령해석 유권해석' : '') + (it.tax ? ' 조세심판 조세심판원 세금 세무 양도소득세 종합부동산세 상속세 증여세 부가가치세 법인세 재산세 취득세 관세 심판청구' : '') + (it.ftc ? ' 공정거래위원회 공정위 의결서 결정문 심결 불공정거래 담합 과징금 시정명령 시정권고 표시광고 하도급 가맹' : '') + (it.pipc ? ' 개인정보 개인정보분쟁조정위원회 개인정보보호위원회 유출 동의 없는 수집 위자료 손해배상 조정' : '') + (it.rent ? ' 임대차 임대차분쟁조정위 임대차보호법 보증금 권리금 계약갱신 수선 원상회복 상가건물' : '')).toLowerCase();
+  it._hay = (it.name + ' ' + it.case_no + ' ' + it.snip + ' ' + it.kw + ' ' + it.catnm + ' ' + it.court + ' ' + ctFull + insKw + (it.cc ? ' 헌재 헌법재판소 헌재결정 헌법재판소 결정례' : '') + (it.kca ? ' 소비자분쟁조정 소비자원 한국소비자원 분쟁조정 결정사례 조정결정' : '') + (it.fss ? ' 금융감독원 금융분쟁조정 금융분쟁 조정결정 결정례 분쟁조정사례 금감원' : '') + (it.adm ? ' 행정심판 행정심판재결례 재결례 중앙행정심판위원회 국민권익위원회 재결' : '') + (it.expc ? ' 법령해석례 법제처 해석례 법령해석 유권해석' : '') + (it.tax ? ' 조세심판 조세심판원 세금 세무 양도소득세 종합부동산세 상속세 증여세 부가가치세 법인세 재산세 취득세 관세 심판청구' : '') + (it.ftc ? ' 공정거래위원회 공정위 의결서 결정문 심결 불공정거래 담합 과징금 시정명령 시정권고 표시광고 하도급 가맹' : '') + (it.pipc ? ' 개인정보 개인정보분쟁조정위원회 개인정보보호위원회 유출 동의 없는 수집 위자료 손해배상 조정' : '') + (it.rent ? ' 임대차 임대차분쟁조정위 임대차보호법 보증금 권리금 계약갱신 수선 원상회복 상가건물' : '')).toLowerCase();
+  return it._hay;
+}
+function matchQ(it, q) {
+  if (!q) return true;
+  const tk = tokens(q);
+  if (!tk.length) return true;
+  const hay = hayOf(it);
   return tk.every(t => hitToken(hay, t));
 }
+function fieldScore(t, it) {
+  const n = it.nl, cs = it.cl, sn = it.sl, kw = it.kl, ct = String(it.catnm || '').toLowerCase();
+  if (n === t) return 3000;
+  if ((it._parts || (it._parts = n.split(/[^0-9a-z가-힣]+/))).includes(t)) return 1800;
+  if (n.startsWith(t)) return 1400;
+  if (n.includes(t)) return 900;
+  if (cs.includes(t)) return 220;
+  if (sn.includes(t)) return 180;
+  if (kw.includes(t)) return 150;
+  if (ct.includes(t)) return 40;
+  return hitToken(hayOf(it), t) ? 50 : 0;
+}
+function tokenScore(t, it) {
+  const n = it.nl;
+  if (n.includes(t)) return fieldScore(t, it);
+  if (t.length >= 4) {
+    const hay = hayOf(it);
+    let best = 0;
+    for (let i = 2; i <= t.length - 2; i++) {
+      const a = t.slice(0, i), b = t.slice(i);
+      if (hitToken(hay, a) && hitToken(hay, b)) {
+        const sa = fieldScore(a, it), sb = fieldScore(b, it);
+        if (sa > 0 && sb > 0) best = Math.max(best, sa + sb);
+      }
+    }
+    if (best) return Math.min(720, Math.round(best * 0.4));
+  }
+  return fieldScore(t, it);
+}
+function searchScore(it, tk) {
+  const hay = hayOf(it);
+  for (let i = 0; i < tk.length; i++) if (!hitToken(hay, tk[i])) return -1;
+  let sc = 0;
+  for (let i = 0; i < tk.length; i++) sc += tokenScore(tk[i], it);
+  return sc;
+}
 function filtered() {
-  return S.all.filter(it =>
+  const base = S.all.filter(it =>
     (S.cat === 'all' || it.cat === S.cat) &&
     (S.vg === 'all' || it.vgroup === S.vg) &&
     (S.src === 'all' || srcMatch(it, S.src)) &&
-    (S.inst === 'all' || instOf(it) === S.inst) &&
-    matchQ(it, S.q));
+    (S.inst === 'all' || instOf(it) === S.inst));
+  const tk = tokens(S.q);
+  if (!tk.length) return base;
+  const scored = [];
+  for (let i = 0; i < base.length; i++) {
+    const sc = searchScore(base[i], tk);
+    if (sc >= 0) scored.push([sc, i, base[i]]);
+  }
+  scored.sort((a, b) => (b[0] - a[0]) || String(b[2].date || '').localeCompare(String(a[2].date || '')) || (a[1] - b[1]));
+  return scored.map(x => x[2]);
 }
 
 /* ── 렌더 ─────────────────────────────── */
@@ -488,8 +607,11 @@ function renderRail() {
     const card = $(`.comiccard[data-id="${it.id}"]`);
     if (!card) return;
     const a = $('[data-bub="a"]', card), b = $('[data-bub="b"]', card);
-    if (a && d.comic_a) a.textContent = d.comic_a;
-    if (b && d.comic_b) b.textContent = d.comic_b;
+    const pair = comicPair(d, it.id);
+    if (a && pair[0]) a.textContent = pair[0];
+    if (b && pair[1]) b.textContent = pair[1];
+    else if (b) b.style.display = 'none';
+    if (a && !pair[1]) a.classList.add('solo');
     card.classList.add('ready');
   });
 }
@@ -956,8 +1078,12 @@ async function openModal(id) {
       <ul class="steps">${d.summary.map((s, i) => `<li><b>${i + 1}</b><span>${esc(s)}</span></li>`).join('')}</ul>`;
   }
   const ba = document.getElementById('bubA'), bb = document.getElementById('bubB');
-  if (ba && d.comic_a) ba.textContent = d.comic_a;
-  if (bb && d.comic_b) bb.textContent = d.comic_b;
+  const pair = comicPair(d, id);
+  if (ba && pair[0]) ba.textContent = pair[0];
+  if (bb) {
+    if (pair[1]) bb.textContent = pair[1];
+    else { bb.style.display = 'none'; if (ba) ba.classList.add('solo'); }
+  }
   if (!fullOpen) return;   // 체험 중 — 만화 말풍선 + 3줄 요약까지. 원문 전문·쟁점·서식은 「🔒 PRO로 전문 보기」 뒤
   const kp = document.getElementById('kpBox');
   if (kp && d.key_point) kp.textContent = d.key_point;

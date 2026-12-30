@@ -915,14 +915,59 @@ def summary_of(cat, name, court, date, kind, kp, verdict, order_short, issues, h
     return [line1, line2, line3]
 
 
-def comic_of(cat, key_point, holding, verdict, order="", issues="", name="", full="", cid=""):
-    """만화 말풍선 — 판결문이 아니라 양쪽 다툼 대화.
+_TMPL_LINE1 = None
 
-    comic_a: 원고·피해자·신청인 측 주장 / comic_b: 피고·가해자·처분청 측 반박.
-    규칙은 tools/disputes.py 에 모여 있다."""
-    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-    import disputes
-    return disputes.dispute_of(cat, name, issues, holding, full, cid)
+
+def _tmpl_line1_set():
+    """summary_of 가 사실문장을 못 찾았을 때 쓰는 분야별 빈 문장들(‘…다툰 사건입니다.’)."""
+    global _TMPL_LINE1
+    if _TMPL_LINE1 is None:
+        _TMPL_LINE1 = {re.sub(r'다투고 있어요.*$', '다툰 사건입니다.', t).strip()
+                       for v in TPL.values() for _, t in v}
+        _TMPL_LINE1.update(t.strip() for v in TPL.values() for _, t in v)
+        _TMPL_LINE1.add('당사자끼리 다투다가 재판까지 간 사안이에요')
+    return _TMPL_LINE1
+
+
+def is_tmpl_line1(s):
+    s = (s or '').strip()
+    return s in _tmpl_line1_set() or s.endswith('다투다가 재판까지 간 사안이에요')
+
+
+def comic_caption(summary, key_point=''):
+    """만화 말풍선 — 그 사건의 원문·요약에서만 뽑은 사실관계 한 줄.
+
+    지어낸 양쪽 대화(예전 disputes.py 템플릿)는 실제 사건과 어긋나는 경우가 많아 쓰지 않는다.
+    요약 1줄이 사실문장이면 그대로, 분야 빈 문장이면 쟁점(요약 2줄)을 ‘쟁점: …’으로 쓴다."""
+    sm = list(summary or [])
+    s0 = (sm[0] if len(sm) > 0 else '').strip()
+    s1 = (sm[1] if len(sm) > 1 else '').strip()
+    if s0 and not is_tmpl_line1(s0):
+        txt = s0
+    else:
+        t = re.sub(r'^.{0,24}?(?:따진 것은|따진 점은)\s+', '', s1).strip().rstrip('. ')
+        if not t:
+            t = (key_point or '').strip().rstrip('. ')
+        txt = ('쟁점: ' + t) if t else ''
+    if len(txt) > 92:
+        cut = txt[:90]
+        sp = cut.rfind(' ')
+        if sp >= 60:
+            cut = cut[:sp]
+        txt = cut.rstrip(' ,·') + '…'
+    return txt
+
+
+def comic_of(cat, key_point, holding, verdict, order="", issues="", name="", full="", cid="", summary=None):
+    """(만화 위 말풍선, 아래 말풍선) — 사건 원문에서 뽑은 사실관계 한 줄만 쓴다.
+
+    예전에는 disputes.dispute_of 로 분야·사건명 키워드에 맞는 양쪽 다툼 대화를 지어 냈지만,
+    같은 키워드의 다른 사건에 엉뚱한 대화가 붙는 불일치가 많아 폐기했다(2026-12-30 v45).
+    아래 말풍선(comic_b)은 비워 두고, 손으로 검수한 curated.json 사건만 양쪽 대화를 쓴다."""
+    if summary:
+        return comic_caption(summary, key_point), ""
+    kp = (key_point or '').strip().rstrip('. ')
+    return (('쟁점: ' + kp) if kp else ''), ""
 
 
 # ── 헌법재판소 결정례 (detc_*.json) ─────────────────────────────
@@ -1760,7 +1805,7 @@ def _src_prec():
         auto = summary_of(cat, name, court, date, kind, kp, verdict, order_short, issues,
                           holding, r.get("full") or "", bsum)
         summary = cur.get("summary") or auto
-        a, b = comic_of(cat, kp, holding, verdict, order, issues, name, r.get("full") or "", cid)
+        a, b = comic_of(cat, kp, holding, verdict, order, issues, name, r.get("full") or "", cid, summary=summary)
         snip = clean(re.sub(r"^\d+\.\s*", "", order_short or ""))
         if len(snip) < 24:
             snip = kp
@@ -1857,7 +1902,7 @@ def _src_low():
         summary = summary_of(cat, name, court, date, kind, kp, verdict, order_short, issues,
                              holding, fulltext, bsum)
         a, b = comic_of(cat, kp, holding or reason[:1500], verdict, order, issues, name,
-                        fulltext, cid)
+                        fulltext, cid, summary=summary)
         snip = clean(re.sub(r"^\d+\.\s*", "", order_short or ""))
         if len(snip) < 24:
             snip = kp
@@ -1937,7 +1982,7 @@ def _src_detc():
         order_short = clean(order_short)[:150]
         auto = summary_detc(cat, name, court, date, kind, kp, verdict, order_short, issues, holding, reason, full)
         summary = auto
-        a, b = comic_of(cat, kp, holding or reason[:1500], verdict, order, issues, name, full, cid)
+        a, b = comic_of(cat, kp, holding or reason[:1500], verdict, order, issues, name, full, cid, summary=summary)
         snip = clean(re.sub(r"^\d+\.\s*", "", order_short or ""))
         if len(snip) < 24:
             snip = kp
@@ -2038,7 +2083,7 @@ def _src_kca():
             order_short = kp
         summary = summary_kca(cat, name, synopsis, claim, judgment, decision, verdict)
         a, b = comic_of(cat, kp, judgment[:1800], verdict, decision[:1200], claim[:1500], name,
-                        claim[:800] + " " + judgment[:800] + " " + decision[:400], cid)
+                        claim[:800] + " " + judgment[:800] + " " + decision[:400], cid, summary=summary)
         snip = clean(re.sub(r"^\d+\.\s*", "", order_short or ""))
         if len(snip) < 24:
             snip = kp
@@ -2152,7 +2197,7 @@ def _src_fss():
             order_short = kp
         summary = summary_fss(r, cat, name, verdict)
         a, b = comic_of(cat, kp, judgment[:1800], verdict, (order_txt or decision)[:1200],
-                        claim[:1500], name, claim[:800] + " " + judgment[:800] + " " + (order_txt or "")[:400], cid)
+                        claim[:1500], name, claim[:800] + " " + judgment[:800] + " " + (order_txt or "")[:400], cid, summary=summary)
         snip = clean(re.sub(r"^\d+\.\s*", "", order_short or ""))
         if len(snip) < 24:
             snip = kp
@@ -2265,7 +2310,7 @@ def _src_adm():
             order_short = kp
         summary = summary_adm(cat, name, kp, verdict, order_short, claim, reason, raw_reason)
         a, b = comic_of(cat, kp, reason[:1800], verdict, order[:1200], claim[:1500], name,
-                        claim[:800] + " " + reason[:800] + " " + order[:400], cid)
+                        claim[:800] + " " + reason[:800] + " " + order[:400], cid, summary=summary)
         snip = clean(re.sub(r"^\d+\.\s*", "", order_short or ""))
         if len(snip) < 24:
             snip = kp
@@ -2365,7 +2410,7 @@ def _src_expc():
         vg = "기타"
         summary = summary_expc(name, qshort, kp, ashort)
         a, b = comic_of(cat, kp, answer[:1800], verdict, answer[:1200], question[:1500], name,
-                        question[:800] + " " + reason[:800] + " " + answer[:400], cid)
+                        question[:800] + " " + reason[:800] + " " + answer[:400], cid, summary=summary)
         snip = ashort or kp
         if len(snip) > SNIP_MAX:
             snip = snip[:SNIP_MAX].rstrip(" ,·") + "…"
@@ -2556,7 +2601,7 @@ def _src_tax():
             order_short = kp
         summary = summary_tax(name, kp, verdict, order_short, gist)
         a, b = comic_of(cat, kp, gist[:1800] or reason[:1800], verdict, order[:1200], claim[:1500], name,
-                        claim[:800] + " " + gist[:800] + " " + reason[:800], cid)
+                        claim[:800] + " " + gist[:800] + " " + reason[:800], cid, summary=summary)
         snip = clean(re.sub(r"^\d+\.\s*", "", order_short or ""))
         if len(snip) < 24:
             snip = kp
@@ -2702,7 +2747,7 @@ def _src_ftc():
             order_short = kp
         summary = summary_ftc(name, kp, verdict, order_short)
         a, b = comic_of(cat, kp, order[:1800] or reason[:1800], verdict, order[:1200], claim[:1500], name,
-                        gist[:800] + " " + reason[:800], cid)
+                        gist[:800] + " " + reason[:800], cid, summary=summary)
         snip = clean(re.sub(r"^\d+\.\s*", "", order_short or ""))
         if len(snip) < 24:
             snip = kp
@@ -2861,7 +2906,7 @@ def _src_pipc():
         kp = key_point_pipc(synopsis, judgment, name)
         summary = summary_pipc(name, kp, verdict, violation)
         a, b = comic_of(cat, kp, (synopsis + " " + judgment)[:1800], verdict, "", synopsis[:1500], name,
-                        synopsis[:800] + " " + judgment[:800], cid)
+                        synopsis[:800] + " " + judgment[:800], cid, summary=summary)
         snip = kca_tidy((synopsis.split("\n")[0] if synopsis else kp), SNIP_MAX)
         if len(snip) < 12:
             snip = kp
@@ -2962,7 +3007,7 @@ def _src_rent():
             ("조정 결과는 " + res_short if res_short else "자세한 조정 내용은 원문을 참고하세요."),
         ]
         a, b = comic_of(cat, kp, (syn + " " + text)[:1800], verdict, res_short[:1200], syn[:1500], name,
-                        syn[:800] + " " + text[:800], cid)
+                        syn[:800] + " " + text[:800], cid, summary=summary)
         snip = res_short or kp
         if len(snip) > SNIP_MAX:
             snip = snip[:SNIP_MAX].rstrip(" ,·") + "…"
