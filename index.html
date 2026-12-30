@@ -5,14 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=5">
 <title>세모판 — 세상에 모든 판례를 한눈에</title>
 <meta name="description" content="세모판(세상에 모든 판례) — 사기·대여금·공사대금·전세보증금·산재·교통사고·이혼·행정처분·영업정지·면허취소·소비자분쟁·금융분쟁까지, 국가법령정보센터에 공개된 대법원·각급 법원 판례와 헌법재판소 결정례, 한국소비자원 소비자분쟁조정위원회 결정사례, 금융감독원 금융분쟁조정위원회 결정례·분쟁조정사례, 국민권익위원회 중앙행정심판위원회 행정심판재결례, 법제처 법령해석례를 쉬운 3줄 요약과 만화로 한눈에 보고 검색하는 앱.">
-<meta name="theme-color" content="#070d18">
+<meta name="theme-color" content="#1b1411">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="세모판">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="assets/icons/icon-192.png">
 <link rel="apple-touch-icon" href="assets/icons/icon-192.png">
-<link rel="stylesheet" href="styles.css?v=34">
+<link rel="stylesheet" href="styles.css?v=44">
 <script>/* 오프닝 화면을 이미 본 세션이면 깜빡임 없이 건너뛴다 · 특수기능 배너를 닫은 기기면 깜빡임 없이 숨긴다(?banner=1이면 다시 보여 준다) */try{var _seen=sessionStorage.getItem('semopan_opening_v5')==='1';var _force=/(^|[?&])opening=1/.test(location.search);if(_seen&&!_force)document.documentElement.className+=' splash-skip';}catch(e){}try{var _fbOff=localStorage.getItem('semopan_feature_banner_dismissed_v1')==='1';var _fbOn=/(^|[?&])banner=1/.test(location.search);if(_fbOff&&!_fbOn)document.documentElement.className+=' banner-skip';}catch(e){}</script>
 </head>
 <body>
@@ -182,12 +182,17 @@
   root.classList.add('splash-lock');
 
   var reduced=false; try{ reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches; }catch(e){}
-  /* 실사 영상 타임라인(초): 1.7초 문 열림 시작 → 5.9초 금빛 타이틀 페이드인 → 9.7초 페이드아웃 */
-  var V = { door:1.7, title:5.9, leave:9.7 };
+  /* 실사 영상 타임라인(초): 0.5초 여판사 선고 음성 큐 → 1.7초 문 열림 시작 → 5.9초 금빛 타이틀 페이드인 → 9.7초 페이드아웃 */
+  var V = { voice:0.5, door:1.7, title:5.9, leave:9.7 };
   /* 폴백(기존 CSS 3D 법원 문) 타임라인(ms): 0.46초 문 열림 → 1.12초 줌인 → 1.79초 페이드아웃 → 2.34초 제거 */
   var T = { open:460, zoom:1120, leave:1790, end:2340 };
   var timers=[], raf=0, done=false, opened=false, closed=false, mode='video';
 
+  var voiceFired=false;
+  function fireVoice(){
+    if(voiceFired) return; voiceFired=true;
+    try{ window.dispatchEvent(new CustomEvent('semopan:voice-cue')); }catch(e){}
+  }
   function fireOpen(tap){
     if(opened) return; opened=true;
     el.classList.add('is-open');
@@ -224,6 +229,7 @@
     var v=document.getElementById('splashVideo');
     if(v){ try{ v.pause(); }catch(e){} }
     el.classList.add('is-fallback');
+    timers.push(setTimeout(fireVoice, 280));
     timers.push(setTimeout(function(){ fireOpen(false); }, T.open));
     timers.push(setTimeout(function(){ el.classList.add('is-zooming'); }, T.zoom));
     timers.push(setTimeout(function(){ el.classList.add('is-leaving'); fireClosed(false); }, T.leave));
@@ -234,6 +240,7 @@
   if(reduced){
     /* 움직임 최소화: 영상은 재생하지 않고 포스터 + 타이틀 정지 화면만, 짧게 닫는다 */
     el.classList.add('is-reduced','show-title');
+    fireVoice();
     fireOpen(false);
     timers.push(setTimeout(function(){ el.classList.add('is-leaving'); fireClosed(false); }, 850));
     timers.push(setTimeout(remove, 1150));
@@ -251,6 +258,7 @@
       raf=0;
       if(done || mode!=='video') return;
       var ct = video.currentTime || 0;
+      if(!voiceFired && ct >= V.voice) fireVoice();
       if(!opened && ct >= V.door) fireOpen(false);
       if(ct >= V.title) el.classList.add('show-title');
       if(ct >= V.leave || video.ended){ endVideo(); return; }
@@ -376,7 +384,7 @@
   <div class="sticky">
     <div class="wrap">
       <div class="searchbar">
-        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#93a4c0" stroke-width="2.4"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#dac7a4" stroke-width="2.4"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
         <input id="q" type="search" placeholder="사건명·번호·상황 검색 (전세사기, 공사대금)" autocomplete="off" enterkeyhint="search">
         <button class="clr" id="qClear" aria-label="검색어 지우기">✕</button>
         <button type="button" class="qgo" id="qGo" aria-label="검색 실행">검색</button>
@@ -468,7 +476,7 @@
 
 <div class="modal" id="modal"></div>
 <div class="search-toast" id="searchToast" role="status" aria-live="polite" aria-atomic="true"></div>
-<script src="app.js?v=46"></script>
-<script src="pro.js?v=8"></script>
+<script src="app.js?v=47"></script>
+<script src="pro.js?v=9"></script>
 </body>
 </html>

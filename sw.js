@@ -1,7 +1,7 @@
 /* 세모판 서비스워커
    - 앱 코드(HTML·CSS·JS·판례 목록): 네트워크 우선 → 항상 최신, 오프라인이면 캐시
    - 이미지·판례 원문 상세: 캐시 우선 → 한 번 받으면 오프라인에서도 즉시 */
-const VER = 'semopan-v43';
+const VER = 'semopan-v44';
 const SHELL = [
   './',
   'index.html',
@@ -16,6 +16,7 @@ const SHELL = [
   'assets/comics/scene_money.webp',
   'assets/comics/scene_work.webp',
   'assets/comics/scene_traffic.webp',
+  'assets/audio/judge_verdict_ko.mp3?v=1',
   'assets/audio/intro_ko.mp3?v=2',
   'assets/video/court-door.mp4',
   'assets/video/court-door-poster.jpg',
