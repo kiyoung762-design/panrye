@@ -1899,7 +1899,7 @@ if ('serviceWorker' in navigator) {
 }
 
 /* ══ v44 금박 천칭 · 법전 문장 회전 아우라 (홈·표지·판례 상세 배경 레이어) ══════════
-   · 극세 금박 헤어라인(#d9b66a · #f3d98f) SVG 2겹 —
+   · 극세 금박 헤어라인(#dab25c · #f3d38f) SVG 2겹 —
      바깥 링: 동심원 · 48눈금 · JUSTITIA/法 각인 · 월계관 · 천칭(위) · 펼친 법전(아래) · 기둥 문장(좌우) — 22s 순회전
      안쪽 링: 동심원 · 24눈금 · 正義公平衡律誠實信賴約束 각인 · 法 — 30s 역회전
    · 배경 레이어(z-index 0 · 본문은 1) · pointer-events none → 글자·검색창·버튼 가림 0
@@ -1912,23 +1912,23 @@ if ('serviceWorker' in navigator) {
   function px(a, r) { var t = a * Math.PI / 180; return [r1(300 + r * Math.sin(t)), r1(300 - r * Math.cos(t))]; }
 
   function scalesSVG(cx, cy) {
-    return '<g transform="translate(' + cx + ' ' + cy + ')" fill="none" stroke="#f3d98f" stroke-width="1.05" stroke-linecap="round" stroke-linejoin="round" opacity=".82">'
+    return '<g transform="translate(' + cx + ' ' + cy + ')" fill="none" stroke="#f3d38f" stroke-width="1.05" stroke-linecap="round" stroke-linejoin="round" opacity=".82">'
       + '<path d="M0 25 V-21"/><path d="M0 -21 V-26"/>'
-      + '<circle cx="0" cy="-28.6" r="2.1" fill="#f3d98f" stroke="none"/>'
+      + '<circle cx="0" cy="-28.6" r="2.1" fill="#f3d38f" stroke="none"/>'
       + '<path d="M-23 -15 H23"/>'
-      + '<circle cx="-23" cy="-15" r="1.7" fill="#f3d98f" stroke="none"/><circle cx="23" cy="-15" r="1.7" fill="#f3d98f" stroke="none"/>'
+      + '<circle cx="-23" cy="-15" r="1.7" fill="#f3d38f" stroke="none"/><circle cx="23" cy="-15" r="1.7" fill="#f3d38f" stroke="none"/>'
       + '<path d="M-23 -15 L-29 2 M-23 -15 L-17 2"/><path d="M-29 2 H-17"/><path d="M-29 2 a6 6 0 0 0 12 0"/>'
       + '<path d="M23 -15 L17 2 M23 -15 L29 2"/><path d="M17 2 H29"/><path d="M17 2 a6 6 0 0 0 12 0"/>'
       + '<path d="M-9 25 H9"/></g>';
   }
   function bookSVG(cx, cy) {
-    return '<g transform="translate(' + cx + ' ' + cy + ') scale(.62) translate(-80 -107)" fill="none" stroke="#f3d98f" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" opacity=".82">'
-      + '<path d="M80 103 C69.8 98 59 96 47.5 98 L47.5 109.6 C59 107.6 69.8 109.8 80 116.4 C90.2 109.8 101 107.6 112.5 109.6 L112.5 98 C101 96 90.2 98 80 103 Z" fill="#d9b66a" fill-opacity=".10"/>'
+    return '<g transform="translate(' + cx + ' ' + cy + ') scale(.62) translate(-80 -107)" fill="none" stroke="#f3d38f" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" opacity=".82">'
+      + '<path d="M80 103 C69.8 98 59 96 47.5 98 L47.5 109.6 C59 107.6 69.8 109.8 80 116.4 C90.2 109.8 101 107.6 112.5 109.6 L112.5 98 C101 96 90.2 98 80 103 Z" fill="#dab25c" fill-opacity=".10"/>'
       + '<path d="M80 103 V116.4"/>'
       + '<path d="M53.6 100.8 C60.8 99.4 68 100.4 74.6 103.4 M106.4 100.8 C99.2 99.4 94 100.4 87.4 103.4" stroke-width=".9" opacity=".5"/></g>';
   }
   function pillarSVG(cx, cy) {
-    return '<g transform="translate(' + cx + ' ' + cy + ')" fill="none" stroke="#d9b66a" stroke-width="1" stroke-linecap="round" opacity=".72">'
+    return '<g transform="translate(' + cx + ' ' + cy + ')" fill="none" stroke="#dab25c" stroke-width="1" stroke-linecap="round" opacity=".72">'
       + '<path d="M-9 -20 H9 M-6.5 -16 H6.5 M-6 -16 V15 M-2 -16 V15 M2 -16 V15 M6 -16 V15 M-6.5 15 H6.5 M-9 19 H9 M-11 22 H11"/></g>';
   }
   function laurel() {
@@ -1939,7 +1939,7 @@ if ('serviceWorker' in navigator) {
         var deg = sides[si] > 0 ? a : (360 - a);
         var rr = 196 + ((a / 6) % 2 === 0 ? -5 : 5);
         var p = px(deg, rr);
-        s += '<ellipse cx="' + p[0] + '" cy="' + p[1] + '" rx="7.4" ry="2.2" fill="#d9b66a" fill-opacity=".10" stroke="#d9b66a" stroke-width=".6" opacity="' + (si ? '.40' : '.50') + '" transform="rotate(' + deg + ' ' + p[0] + ' ' + p[1] + ')"/>';
+        s += '<ellipse cx="' + p[0] + '" cy="' + p[1] + '" rx="7.4" ry="2.2" fill="#dab25c" fill-opacity=".10" stroke="#dab25c" stroke-width=".6" opacity="' + (si ? '.40' : '.50') + '" transform="rotate(' + deg + ' ' + p[0] + ' ' + p[1] + ')"/>';
       }
     }
     return s;
@@ -1947,16 +1947,16 @@ if ('serviceWorker' in navigator) {
   function outerSVG(uid) {
     var s = '<svg class="v44-svg" viewBox="0 0 600 600" aria-hidden="true" focusable="false">';
     s += '<defs><path id="' + uid + '-tp" d="M300 300 m0 -246 a246 246 0 1 1 0 492 a246 246 0 1 1 0 -492"/></defs>';
-    s += '<circle cx="300" cy="300" r="292" fill="none" stroke="#d9b66a" stroke-width=".9" opacity=".5"/>';
-    s += '<circle cx="300" cy="300" r="284" fill="none" stroke="#f3d98f" stroke-width=".55" stroke-dasharray="1 4.2" opacity=".4"/>';
-    s += '<circle cx="300" cy="300" r="262" fill="none" stroke="#d9b66a" stroke-width=".7" opacity=".38"/>';
+    s += '<circle cx="300" cy="300" r="292" fill="none" stroke="#dab25c" stroke-width=".9" opacity=".5"/>';
+    s += '<circle cx="300" cy="300" r="284" fill="none" stroke="#f3d38f" stroke-width=".55" stroke-dasharray="1 4.2" opacity=".4"/>';
+    s += '<circle cx="300" cy="300" r="262" fill="none" stroke="#dab25c" stroke-width=".7" opacity=".38"/>';
     for (var k = 0; k < 48; k++) {
       var a = k * 7.5, maj = (k % 4 === 0);
       var p1 = px(a, maj ? 254 : 263), p2 = px(a, 281);
-      s += '<line x1="' + p1[0] + '" y1="' + p1[1] + '" x2="' + p2[0] + '" y2="' + p2[1] + '" stroke="#e8c87e" stroke-width="' + (maj ? 1.05 : 0.55) + '" opacity="' + (maj ? '.62' : '.34') + '"/>';
+      s += '<line x1="' + p1[0] + '" y1="' + p1[1] + '" x2="' + p2[0] + '" y2="' + p2[1] + '" stroke="#e8c67e" stroke-width="' + (maj ? 1.05 : 0.55) + '" opacity="' + (maj ? '.62' : '.34') + '"/>';
     }
-    s += '<circle cx="300" cy="300" r="224" fill="none" stroke="#d9b66a" stroke-width=".65" opacity=".34"/>';
-    s += '<text font-family="' + SERIF + '" font-size="15" font-weight="600" fill="#d9b66a" opacity=".5" textLength="1520" lengthAdjust="spacing"><textPath href="#' + uid + '-tp" startOffset="0">JUSTITIA · AEQUITAS · LEX · 法 · 律 · 正義 · 公平 · 判決 · 衡平 · 約束 · 信賴 · JUSTITIA · AEQUITAS · LEX · 法 · 律 · 正義 · 公平 · 判決 · 衡平 · 約束 · 信賴 · </textPath></text>';
+    s += '<circle cx="300" cy="300" r="224" fill="none" stroke="#dab25c" stroke-width=".65" opacity=".34"/>';
+    s += '<text font-family="' + SERIF + '" font-size="15" font-weight="600" fill="#dab25c" opacity=".5" textLength="1520" lengthAdjust="spacing"><textPath href="#' + uid + '-tp" startOffset="0">JUSTITIA · AEQUITAS · LEX · 法 · 律 · 正義 · 公平 · 判決 · 衡平 · 約束 · 信賴 · JUSTITIA · AEQUITAS · LEX · 法 · 律 · 正義 · 公平 · 判決 · 衡平 · 約束 · 信賴 · </textPath></text>';
     s += laurel();
     s += scalesSVG(300, 300 - 196);
     s += bookSVG(300, 300 + 196);
@@ -1967,21 +1967,21 @@ if ('serviceWorker' in navigator) {
   }
   function innerSVG() {
     var s = '<svg class="v44-svg" viewBox="0 0 600 600" aria-hidden="true" focusable="false">';
-    s += '<circle cx="300" cy="300" r="152" fill="none" stroke="#d9b66a" stroke-width=".85" opacity=".46"/>';
-    s += '<circle cx="300" cy="300" r="143" fill="none" stroke="#f3d98f" stroke-width=".55" stroke-dasharray="1.2 4" opacity=".38"/>';
-    s += '<circle cx="300" cy="300" r="112" fill="none" stroke="#d9b66a" stroke-width=".6" opacity=".34"/>';
+    s += '<circle cx="300" cy="300" r="152" fill="none" stroke="#dab25c" stroke-width=".85" opacity=".46"/>';
+    s += '<circle cx="300" cy="300" r="143" fill="none" stroke="#f3d38f" stroke-width=".55" stroke-dasharray="1.2 4" opacity=".38"/>';
+    s += '<circle cx="300" cy="300" r="112" fill="none" stroke="#dab25c" stroke-width=".6" opacity=".34"/>';
     for (var k = 0; k < 24; k++) {
       var a = k * 15, maj = (k % 2 === 0);
       var p1 = px(a, maj ? 135 : 140), p2 = px(a, 152);
-      s += '<line x1="' + p1[0] + '" y1="' + p1[1] + '" x2="' + p2[0] + '" y2="' + p2[1] + '" stroke="#e8c87e" stroke-width="' + (maj ? 0.95 : 0.55) + '" opacity="' + (maj ? '.56' : '.34') + '"/>';
+      s += '<line x1="' + p1[0] + '" y1="' + p1[1] + '" x2="' + p2[0] + '" y2="' + p2[1] + '" stroke="#e8c67e" stroke-width="' + (maj ? 0.95 : 0.55) + '" opacity="' + (maj ? '.56' : '.34') + '"/>';
     }
     var chars = ['正', '義', '公', '平', '衡', '律', '誠', '實', '信', '賴', '約', '束'];
     for (var b = 0; b < 12; b++) {
       var p = px(b * 30, 127);
-      s += '<text x="' + p[0] + '" y="' + p[1] + '" text-anchor="middle" dominant-baseline="central" font-family="' + SERIF + '" font-size="15" font-weight="700" fill="#d9b66a" opacity=".56" transform="rotate(' + (b * 30) + ' ' + p[0] + ' ' + p[1] + ')">' + chars[b] + '</text>';
+      s += '<text x="' + p[0] + '" y="' + p[1] + '" text-anchor="middle" dominant-baseline="central" font-family="' + SERIF + '" font-size="15" font-weight="700" fill="#dab25c" opacity=".56" transform="rotate(' + (b * 30) + ' ' + p[0] + ' ' + p[1] + ')">' + chars[b] + '</text>';
     }
-    s += '<circle cx="300" cy="300" r="88" fill="none" stroke="#d9b66a" stroke-width=".55" stroke-dasharray="0.8 5" opacity=".36"/>';
-    s += '<text x="300" y="300" text-anchor="middle" dominant-baseline="central" font-family="' + SERIF + '" font-size="74" font-weight="700" fill="#d9b66a" opacity=".24">法</text>';
+    s += '<circle cx="300" cy="300" r="88" fill="none" stroke="#dab25c" stroke-width=".55" stroke-dasharray="0.8 5" opacity=".36"/>';
+    s += '<text x="300" y="300" text-anchor="middle" dominant-baseline="central" font-family="' + SERIF + '" font-size="74" font-weight="700" fill="#dab25c" opacity=".24">法</text>';
     s += '</svg>';
     return s;
   }
