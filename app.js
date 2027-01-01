@@ -2,12 +2,7 @@
 'use strict';
 
 const DOCUHUB = 'https://kiyoung762-design.github.io/docuhub/?q=';
-const SCENE = {
-  criminal: 'court', admin: 'court', family: 'court', medical: 'court', defamation: 'court',
-  civil: 'money', build: 'money', estate: 'money', insurance: 'money', neighbor: 'money',
-  housing: 'money', resale: 'money',
-  labor: 'work', traffic: 'traffic'
-};
+/* 분야별 만화 배경 매핑(CAT_SCENE)은 아래 sceneOf 옆에 있다 — v48 부터 분야마다 전용 웹툰 컷 */
 const CATS = [
   ['all', '전체', '⚖️'],
   ['criminal', '형사', '🚨'],
@@ -195,22 +190,35 @@ const fmtDate = (d) => {
   m = s2.match(/(\d{4})\.\s*(\d{1,2})\.\s*(\d{1,2})/);
   return m ? `${m[1]}. ${+m[2]}. ${+m[3]}.` : s2;
 };
-/* 만화 배경 — 분야 이름이 아니라 사건 내용에 맞는 그림만 고른다(사실 우선).
-   교통사고→차량 사고 · 산업재해→현장 사고 · 돈이 오간 사건→돈·계약 · 그 밖에는 법정. */
+/* ── 만화 배경 (2027-01-02 v48 — 분야별 전용 웹툰 컷) ─────────────
+   v47 까지는 공용 4컷(scene_court·money·work·traffic)을 돌려 썼다.
+   v48 부터는 판례 분야(cat)마다 그 분야 전용 한국 웹툰 일러스트(cat_*.webp)를 띄운다.
+   · 산업재해·교통사고처럼 사건명이 확실한 것은 분야보다 사건명을 먼저 본다(v45 사실 우선 유지)
+   · 형사 중 사기·횡령·금융범죄는 cat_criminal_fraud(금전 사기 컷), 그 밖의 형사는 cat_criminal(폭행·협박 대립 컷)
+   · 노동 중 산업재해는 현장 사고 컷(scene_work) · 민사 중 상표·특허는 법정(scene_court)
+   · 분야를 모르면 법정(scene_court) */
+const CAT_SCENE = {
+  criminal: 'cat_criminal', civil: 'cat_civil', build: 'cat_build', estate: 'cat_estate',
+  labor: 'cat_labor', traffic: 'cat_traffic', family: 'cat_family', medical: 'cat_medical',
+  defamation: 'cat_defamation', insurance: 'cat_insurance', neighbor: 'cat_neighbor',
+  housing: 'cat_housing', resale: 'cat_resale', admin: 'cat_admin'
+};
+/* [정규식, 그림, 적용 분야(null 이면 분야 무관)] — 위에서부터 먼저 맞는 규칙 하나만 */
 const SCENE_RULES = [
-  [/(교통사고|음주운전|뺑소니|도주차량|도주치상|교통사고처리|자동차손해|과실비율|신호위반|횡단보도|어린이보호구역)/, 'traffic'],
-  [/(산업재해|업무상재해|중대재해|산업안전|산재|과로사|직업병|공무상재해)/, 'work'],
-  [/(대여금|차용금|차용증|약정금|매매대금|공사대금|보증금|임대차|손해배상|사기|횡령|배임|보험금|분양|임금|퇴직금|물품대금|구상금|부당이득|대출|유사수신|어음|수표|채무|채권|정산|투자금|분쟁조정|조정결정|과징금|과태료|부과처분|취득세|양도소득세|법인세|부가가치세|종합소득세|상속세|증여세|재산세|종합부동산세|관세)/, 'money']
+  [/(산업재해|업무상재해|중대재해|산업안전|산재(?!개)|과로사|직업병|공무상재해|공무상요양)/, 'scene_work', null],
+  [/(교통사고|음주운전|뺑소니|도주치상|교통사고처리)/, 'cat_traffic', null],
+  [/(?:^|[^수조검])사기|횡령|배임|유사수신|방문판매|다단계|특정경제범죄|특경법/, 'cat_criminal_fraud', 'criminal'],   /* '수사기관'의 '사기'는 제외 */
+  [/(상표|특허|디자인|실용신안|거절사정|거절결정|등록무효|권리범위)/, 'scene_court', 'civil']
 ];
 function sceneOf(it) {
   if (!it._scene) {
-    const n = it.name || '', t = n + ' ' + (it.kw || '');
-    let sc = 'court';
-    /* 차량 사고·현장 재해 그림은 사건명이 확실할 때만. 의료 사건에는 현장 그림 금지. */
-    if (SCENE_RULES[0][0].test(n)) sc = 'traffic';
-    else if (SCENE_RULES[1][0].test(n)) sc = 'work';
-    else if (!/의료|병원|진료|수술|의사|약사|보건|의료사고|손해배상\(의\)/.test(n) && SCENE_RULES[2][0].test(t)) sc = 'money';
-    it._scene = `assets/comics/scene_${sc}.webp`;
+    const n = it.name || '', cat = it.cat || '';
+    let sc = CAT_SCENE[cat] || 'scene_court';
+    for (const [re, name, only] of SCENE_RULES) {
+      if (only && only !== cat) continue;
+      if (re.test(n)) { sc = name; break; }
+    }
+    it._scene = `assets/comics/${sc}.webp`;
   }
   return it._scene;
 }
