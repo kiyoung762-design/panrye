@@ -1,13 +1,15 @@
 /* 세모판 서비스워커
    - 앱 코드(HTML·CSS·JS·판례 목록): 네트워크 우선 → 항상 최신, 오프라인이면 캐시
-   - 이미지·판례 원문 상세: 캐시 우선 → 한 번 받으면 오프라인에서도 즉시 */
-const VER = 'semopan-v48';
+   - 이미지·판례 원문 상세: 캐시 우선 → 한 번 받으면 오프라인에서도 즉시
+   - semopan-v49: 2027-01-02 앱 업데이트 안내 표준 — daon-update.js?v=20270102a + version.json(latestVersion 1.0.0 · com.daonsoft.semopan) · version.json은 캐시하지 않고 네트워크에서 새로 읽는다 */
+const VER = 'semopan-v49';
 const SHELL = [
   './',
   'index.html',
   'styles.css',
   'app.js',
   'pro.js',
+  'daon-update.js',
   'privacy.html',
   'manifest.webmanifest',
   'data/index.json',
@@ -58,6 +60,9 @@ self.addEventListener('fetch', e => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== location.origin) return;
+
+  // 앱 업데이트 안내 기준(version.json)은 캐시하지 않고 항상 네트워크에서 새로 읽는다
+  if (/\/version\.json$/i.test(url.pathname)) return;
 
   // 이미지·판례 원문 조각: 캐시 우선
   if (STALE_OK.test(url.pathname)) {
